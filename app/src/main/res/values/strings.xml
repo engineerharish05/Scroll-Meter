@@ -1,0 +1,46 @@
+<resources>
+    <string name="app_name">ScrollMeter</string>
+    <string name="tagline">Count every scroll. Take back your attention.</string>
+
+    <!-- Accessibility & Overlay Services -->
+    <string name="accessibility_service_label">ScrollMeter Feed Detector</string>
+    <string name="accessibility_service_description">Detects when a monitored social media app is in the foreground to count Reels/Shorts locally and optionally display a calm blocking overlay that discourages infinite scrolling. Never collects private messages, passwords, or unrelated screen content.</string>
+    <string name="notification_channel_tracking_name">Live Tracking &amp; Floating Meter</string>
+    <string name="notification_channel_tracking_desc">Shows when the floating scroll meter overlay is active.</string>
+    <string name="notification_channel_alerts_name">Goals &amp; Detox Updates</string>
+    <string name="notification_channel_alerts_desc">Mindful reminders when approaching daily limits or completing detox sessions.</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_stats">Stats</string>
+    <string name="nav_detox">Detox</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Onboarding & Permissions -->
+    <string name="onboarding_title_1">Count every scroll</string>
+    <string name="onboarding_body_1">Screen time hides the habit. ScrollMeter counts individual Reels and Shorts so you see your real scroll volume.</string>
+    <string name="onboarding_title_2">Reels &amp; Shorts only</string>
+    <string name="onboarding_body_2">Keep messages, profiles, search, and long-form videos accessible while gently curbing short-video feeds.</string>
+    <string name="onboarding_title_3">100% private &amp; local</string>
+    <string name="onboarding_body_3">No account, no cloud upload, no screen recording. All detection and history stay strictly on your phone.</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_skip">Skip</string>
+
+    <!-- Empty States -->
+    <string name="empty_dashboard_title">Your scroll journey starts today.</string>
+    <string name="empty_dashboard_subtitle">Enable the Feed Detector in Permissions to begin counting Reels and Shorts automatically, or test transitions inside the Diagnostics Lab.</string>
+    <string name="empty_stats_title">No history recorded yet</string>
+    <string name="empty_stats_subtitle">Charts and trends populate exclusively from real recorded sessions — no placeholder data is fabricated.</string>
+
+    <!-- Actions & Labels -->
+    <string name="action_setup_permissions">Setup Permissions</string>
+    <string name="action_open_diagnostics">Diagnostics Lab</string>
+    <string name="action_share_progress">Share Card</string>
+    <string name="action_manual_correction">Manual Correction</string>
+    <string name="action_start_detox">Start Detox</string>
+    <string name="action_end_detox">End Detox</string>
+    <string name="blocker_title">Short-Video Feed Paused</string>
+    <string name="blocker_exit_feed">Exit Short Feed</string>
+    <string name="blocker_emergency_override">Temporary Override (5 min)</string>
+</resources>

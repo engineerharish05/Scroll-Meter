@@ -1,0 +1,415 @@
+package com.example.ui.statistics
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.data.database.entity.DailySummaryEntity
+import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.FacebookAccent
+import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.YouTubeAccent
+import com.example.ui.viewmodel.ScrollMeterUiState
+import com.example.utils.DateTimeUtils
+
+@Composable
+fun StatisticsScreen(
+    state: ScrollMeterUiState,
+    modifier: Modifier = Modifier
+) {
+    var selectedRange by remember { mutableIntStateOf(1) } // 0 = Daily, 1 = Weekly, 2 = Monthly
+    val rangeLabels = listOf("Today", "7 Days", "30 Days")
+
+    val summariesDesc = state.recentSummaries
+    val activeSummaries = remember(summariesDesc, selectedRange) {
+        when (selectedRange) {
+            0 -> summariesDesc.take(1)
+            1 -> summariesDesc.take(7).reversed()
+            else -> summariesDesc.take(30).reversed()
+        }
+    }
+
+    val totalVideos = activeSummaries.sumOf { it.totalVideos }
+    val igTotal = activeSummaries.sumOf { it.instagramCount }
+    val ytTotal = activeSummaries.sumOf { it.youtubeCount }
+    val fbTotal = activeSummaries.sumOf { it.facebookCount }
+    val trackedDays = activeSummaries.count { it.totalVideos > 0 }
+    val avgPerDay = if (trackedDays > 0) totalVideos / trackedDays else 0
+    val goalSuccessDays = activeSummaries.count { it.totalVideos > 0 && it.goalAchieved }
+    val goalSuccessRate = if (trackedDays > 0) (goalSuccessDays * 100) / trackedDays else 0
+    val baseline = state.goal.baseline.coerceAtLeast(1)
+    val reductionFromBaselinePct = if (trackedDays > 0) {
+        (((baseline - avgPerDay).toFloat() / baseline.toFloat()) * 100f).toInt()
+    } else {
+        0
+    }
+
+    val avgVideosPerSession = if (state.recentSessions.isNotEmpty()) {
+        state.recentSessions.sumOf { it.videoCount } / state.recentSessions.size
+    } else {
+        0
+    }
+    val avgSessionDurationSec = if (state.recentSessions.isNotEmpty()) {
+        state.recentSessions.sumOf { it.durationSeconds } / state.recentSessions.size
+    } else {
+        0L
+    }
+
+    // Multi-day hourly distribution from persisted Room hourly_scroll_buckets
+    val hourlyBuckets = remember(state.hourlyBuckets, state.todayEvents, selectedRange) {
+        val todayKey = DateTimeUtils.dayKey(System.currentTimeMillis())
+        val sinceKey = when (selectedRange) {
+            0 -> todayKey
+            1 -> DateTimeUtils.dayKeyOffset(todayKey, -6)
+            else -> DateTimeUtils.dayKeyOffset(todayKey, -29)
+        }
+        val fromBuckets = com.example.data.repository.ScrollAnalyticsAggregator.aggregateHourlyArray(
+            buckets = state.hourlyBuckets,
+            sinceDate = sinceKey
+        )
+        if (fromBuckets.any { it > 0 }) {
+            fromBuckets
+        } else {
+            IntArray(24).also { arr ->
+                state.todayEvents.filter { !it.isManualCorrection }.forEach { ev ->
+                    val hour = DateTimeUtils.hourOfDay(ev.timestamp).coerceIn(0, 23)
+                    arr[hour]++
+                }
+            }
+        }
+    }
+    val peakHour = remember(hourlyBuckets) {
+        val maxVal = hourlyBuckets.maxOrNull() ?: 0
+        if (maxVal == 0) null else hourlyBuckets.indexOfFirst { it == maxVal }
+    }
+
+    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 640.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item {
+                Text(text = "Statistics", style = MaterialTheme.typography.headlineMedium)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Calculated strictly from locally recorded database events.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rangeLabels.forEachIndexed { idx, label ->
+                        FilterChip(
+                            selected = selectedRange == idx,
+                            onClick = { selectedRange = idx },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("stats_range_$idx")
+                        )
+                    }
+                }
+            }
+
+            if (activeSummaries.isEmpty() || totalVideos == 0) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.BarChart,
+                                contentDescription = "Empty statistics",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "No history recorded yet",
+                                style = MaterialTheme.typography.titleLarge
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Charts, hourly activity, and baseline trends remain empty until real sessions are tracked on your device.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            } else {
+                // Summary KPI Grid
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        KpiCard("Total Videos", "$totalVideos", "Avg $avgPerDay/day", Modifier.weight(1f))
+                        KpiCard("Goal Success", "$goalSuccessRate%", "$goalSuccessDays/$trackedDays days", Modifier.weight(1f))
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        KpiCard(
+                            "Avg Session",
+                            "$avgVideosPerSession vids",
+                            DateTimeUtils.formatDurationShort(avgSessionDurationSec),
+                            Modifier.weight(1f)
+                        )
+                        KpiCard(
+                            "vs Baseline",
+                            if (reductionFromBaselinePct >= 0) "-$reductionFromBaselinePct%" else "+${-reductionFromBaselinePct}%",
+                            "Base: $baseline/day",
+                            Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                // Daily Consumption Bar Chart (real Room DailySummary data)
+                item {
+                    DailyHistoryChartCard(summaries = activeSummaries)
+                }
+
+                // Per-App Breakdown Bar
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Per-Platform Breakdown", style = MaterialTheme.typography.titleMedium)
+                            val denom = totalVideos.coerceAtLeast(1).toFloat()
+                            PlatformShareRow("Instagram Reels", igTotal, igTotal / denom, InstagramAccent)
+                            PlatformShareRow("YouTube Shorts", ytTotal, ytTotal / denom, YouTubeAccent)
+                            PlatformShareRow("Facebook Reels", fbTotal, fbTotal / denom, FacebookAccent)
+                        }
+                    }
+                }
+
+                // Most Active Hours (from persisted Room hourly_scroll_buckets)
+                item {
+                    HourlyActivityCard(
+                        hourlyBuckets = hourlyBuckets,
+                        peakHour = peakHour,
+                        rangeLabel = rangeLabels[selectedRange]
+                    )
+                }
+            }
+
+            item { Spacer(modifier = Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun KpiCard(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        modifier = modifier
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(text = title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                style = MaterialTheme.typography.headlineMedium,
+                fontFamily = MaterialTheme.typography.displayLarge.fontFamily
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+        }
+    }
+}
+
+@Composable
+private fun DailyHistoryChartCard(summaries: List<DailySummaryEntity>) {
+    val barColor = MaterialTheme.colorScheme.primary
+    val achievedColor = CalmGreen
+    val maxCount = (summaries.maxOfOrNull { maxOf(it.totalVideos, it.goal) } ?: 10).coerceAtLeast(10)
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Usage Trend", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "Green bars stayed within your daily goal.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+            ) {
+                val count = summaries.size.coerceAtLeast(1)
+                val slotWidth = size.width / count
+                val barWidth = (slotWidth * 0.56f).coerceIn(6.dp.toPx(), 28.dp.toPx())
+
+                summaries.forEachIndexed { idx, summary ->
+                    val ratio = (summary.totalVideos.toFloat() / maxCount.toFloat()).coerceIn(0.03f, 1f)
+                    val barHeight = size.height * ratio
+                    val x = idx * slotWidth + (slotWidth - barWidth) / 2f
+                    val y = size.height - barHeight
+                    drawRoundRect(
+                        color = if (summary.goalAchieved) achievedColor else barColor,
+                        topLeft = Offset(x, y),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = summaries.first().date,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = summaries.last().date,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlatformShareRow(
+    label: String,
+    count: Int,
+    fraction: Float,
+    color: androidx.compose.ui.graphics.Color
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "$count (${(fraction * 100).toInt()}%)",
+                style = MaterialTheme.typography.labelLarge
+            )
+        }
+        Spacer(modifier = Modifier.height(4.dp))
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(8.dp)
+        ) {
+            drawRoundRect(
+                color = color.copy(alpha = 0.16f),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+            )
+            drawRoundRect(
+                color = color,
+                size = Size(size.width * fraction.coerceIn(0f, 1f), size.height),
+                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+            )
+        }
+    }
+}
+
+@Composable
+private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLabel: String) {
+    val activeColor = MaterialTheme.colorScheme.primary
+    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    val maxBucket = (hourlyBuckets.maxOrNull() ?: 1).coerceAtLeast(1)
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Most Active Hours ($rangeLabel)", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = peakHour?.let { String.format("%02d:00", it) } ?: "—",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(72.dp)
+            ) {
+                val slot = size.width / 24f
+                val barW = (slot * 0.65f).coerceAtLeast(3.dp.toPx())
+                hourlyBuckets.forEachIndexed { hr, value ->
+                    val h = if (value == 0) 6.dp.toPx() else (size.height * (value.toFloat() / maxBucket)).coerceAtLeast(10.dp.toPx())
+                    drawRoundRect(
+                        color = if (value == 0) emptyColor else activeColor,
+                        topLeft = Offset(hr * slot + (slot - barW) / 2f, size.height - h),
+                        size = Size(barW, h),
+                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("00:00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("06:00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("12:00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("18:00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("23:00", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

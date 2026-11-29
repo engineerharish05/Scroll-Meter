@@ -1,0 +1,6 @@
+{
+  "name": "ScrollMeter",
+  "description": "Privacy-first native Android digital wellbeing app that tracks short-form videos across Instagram Reels, YouTube Shorts, and Facebook Reels with a floating counter, detox timers, feed-only blocking, streaks, and local analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

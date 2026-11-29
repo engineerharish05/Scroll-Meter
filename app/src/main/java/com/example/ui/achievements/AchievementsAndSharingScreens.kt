@@ -1,0 +1,394 @@
+package com.example.ui.achievements
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.EmojiEvents
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.domain.model.AchievementType
+import com.example.domain.model.ShareCardTheme
+import com.example.domain.model.ShareCardType
+import com.example.domain.usecase.GenerateShareCardUseCase
+import com.example.ui.theme.CalmGreen
+import com.example.ui.viewmodel.ScrollMeterUiState
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AchievementsScreen(
+    state: ScrollMeterUiState,
+    onBack: () -> Unit
+) {
+    val unlockedSet = remember(state.unlockedAchievements) {
+        state.unlockedAchievements.map { it.achievementType }.toSet()
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Streaks & Achievements") },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("achievements_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Streak Hero Card (positive, non-punitive)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.LocalFireDepartment,
+                            contentDescription = "Current streak",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${state.streak.currentStreak}",
+                            style = MaterialTheme.typography.displayMedium
+                        )
+                        Text("Current Streak (days)", style = MaterialTheme.typography.labelSmall)
+                    }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.EmojiEvents,
+                            contentDescription = "Longest streak",
+                            tint = CalmGreen,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${state.streak.longestStreak}",
+                            style = MaterialTheme.typography.displayMedium
+                        )
+                        Text("Personal Best (days)", style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+
+            Text(
+                text = "Missing a day never erases your progress—every mindful reset counts.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            Text(
+                text = "Milestones (${unlockedSet.size} / ${AchievementType.entries.size})",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            AchievementType.entries.forEach { achievement ->
+                val isUnlocked = achievement.name in unlockedSet
+                Card(
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (isUnlocked) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isUnlocked) CalmGreen.copy(alpha = 0.16f)
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isUnlocked) Icons.Filled.CheckCircle else Icons.Filled.Lock,
+                                contentDescription = if (isUnlocked) "Unlocked" else "Locked",
+                                tint = if (isUnlocked) CalmGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(achievement.title, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = achievement.description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShareCardPreviewScreen(
+    state: ScrollMeterUiState,
+    buildCardInput: (ShareCardType, ShareCardTheme) -> GenerateShareCardUseCase.ShareCardInput,
+    onDisplayNameChange: (String) -> Unit,
+    onHideBreakdownChange: (Boolean) -> Unit,
+    onShareCard: (android.content.Context, ShareCardType, ShareCardTheme) -> Unit,
+    onSaveCard: (android.content.Context, ShareCardType, ShareCardTheme) -> Unit,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    var cardType by remember { mutableStateOf(ShareCardType.DAILY_REPORT) }
+    var cardTheme by remember { mutableStateOf(ShareCardTheme.INDIGO_CALM) }
+    var nameInput by remember(state.settings.displayName) { mutableStateOf(state.settings.displayName) }
+
+    val cardData = buildCardInput(cardType, cardTheme)
+
+    val (bgColors, accentColor) = when (cardTheme) {
+        ShareCardTheme.INDIGO_CALM -> listOf(Color(0xFF1E1B4B), Color(0xFF312E81)) to Color(0xFF818CF8)
+        ShareCardTheme.MIDNIGHT_SLATE -> listOf(Color(0xFF0F172A), Color(0xFF1E293B)) to Color(0xFF38BDF8)
+        ShareCardTheme.SAGE_MINIMAL -> listOf(Color(0xFF064E3B), Color(0xFF0F766E)) to Color(0xFF34D399)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Share Progress Card") },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("share_back_btn")) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Live Card Preview
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.large)
+                    .background(Brush.linearGradient(bgColors))
+                    .padding(24.dp)
+                    .testTag("share_card_preview_box")
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(accentColor)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = cardType.label.uppercase(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color(0xFF0F172A)
+                        )
+                    }
+                    if (cardData.displayName.isNotBlank()) {
+                        Text(
+                            text = cardData.displayName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.8f)
+                        )
+                    }
+                    Text(
+                        text = cardData.primaryMetric,
+                        style = MaterialTheme.typography.displayLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = cardData.headline,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White
+                    )
+                    Text(
+                        text = cardData.subline,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                    HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                    Text(
+                        text = if (cardData.hideBreakdown) "Tracked locally with ScrollMeter" else cardData.footerBreakdown,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.85f)
+                    )
+                    Text(
+                        text = "ScrollMeter • Count every scroll.",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accentColor
+                    )
+                }
+            }
+
+            // Card Type selector
+            Text("Card Style", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareCardType.entries.take(2).forEach { type ->
+                    FilterChip(
+                        selected = cardType == type,
+                        onClick = { cardType = type },
+                        label = { Text(type.label) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareCardType.entries.drop(2).forEach { type ->
+                    FilterChip(
+                        selected = cardType == type,
+                        onClick = { cardType = type },
+                        label = { Text(type.label) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+
+            // Theme selector
+            Text("Card Theme", style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ShareCardTheme.entries.forEach { theme ->
+                    FilterChip(
+                        selected = cardTheme == theme,
+                        onClick = { cardTheme = theme },
+                        label = { Text(theme.label) }
+                    )
+                }
+            }
+
+            // Display name & privacy toggle
+            OutlinedTextField(
+                value = nameInput,
+                onValueChange = {
+                    nameInput = it
+                    onDisplayNameChange(it)
+                },
+                label = { Text("Display name (optional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Hide per-app breakdown", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        text = "Shares only the headline total without Instagram/YouTube/Facebook counts.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = state.settings.hideExactBreakdownOnShare,
+                    onCheckedChange = onHideBreakdownChange
+                )
+            }
+
+            // Share & Save buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = { onShareCard(context, cardType, cardTheme) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("share_card_send_btn")
+                ) {
+                    Icon(Icons.Filled.Share, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Share via Sheet")
+                }
+                OutlinedButton(
+                    onClick = { onSaveCard(context, cardType, cardTheme) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("share_card_save_btn")
+                ) {
+                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("Save Image")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
