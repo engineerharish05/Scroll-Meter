@@ -44,6 +44,8 @@ import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.DetoxMode
 import com.example.domain.model.ShortVideoPlatform
 import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
+import com.example.ui.theme.RestrictedCoral
 import com.example.ui.viewmodel.ScrollMeterUiState
 import com.example.utils.DateTimeUtils
 
@@ -107,13 +109,13 @@ fun DetoxScreen(
                             Icon(
                                 imageVector = if (isHard) Icons.Filled.Lock else Icons.Filled.SelfImprovement,
                                 contentDescription = "Detox Active",
-                                tint = MaterialTheme.colorScheme.tertiary
+                                tint = if (isHard) RestrictedCoral else CalmGreen
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = if (isHard) "HARD DETOX ACTIVE" else "QUICK DETOX ACTIVE",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary
+                                color = if (isHard) RestrictedCoral else CalmGreen
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
@@ -290,7 +292,7 @@ fun DetoxScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Filled.Schedule, contentDescription = null, tint = MeterAccentBlue)
                         Spacer(modifier = Modifier.padding(horizontal = 4.dp))
                         Text("Scheduled Detox Windows", style = MaterialTheme.typography.titleMedium)
                     }
@@ -364,7 +366,11 @@ fun DetoxScreen(
                             Text(
                                 text = if (session.completed) "COMPLETED" else if (session.isActive) "ACTIVE" else "ENDED",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (session.completed) CalmGreen else MaterialTheme.colorScheme.primary
+                                color = when {
+                                    session.completed -> CalmGreen
+                                    session.isActive -> MeterAccentBlue
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
                         }
                     }

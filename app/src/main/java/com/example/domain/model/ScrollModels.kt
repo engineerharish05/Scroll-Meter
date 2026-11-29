@@ -217,9 +217,9 @@ enum class ShareCardType(val label: String) {
 }
 
 enum class ShareCardTheme(val label: String) {
-    INDIGO_CALM("Indigo Calm"),
-    MIDNIGHT_SLATE("Midnight Slate"),
-    SAGE_MINIMAL("Sage Minimal")
+    INDIGO_CALM("Pure Black"),
+    MIDNIGHT_SLATE("Charcoal"),
+    SAGE_MINIMAL("Pure White")
 }
 
 data class PermissionStatusSnapshot(

@@ -4,10 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.Typeface
 import com.example.data.database.entity.BlockRuleEntity
 import com.example.data.database.entity.DailySummaryEntity
@@ -336,48 +334,64 @@ class GenerateShareCardUseCase {
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
-        val (bgStart, bgEnd, accent, textPrimary, textSecondary) = when (input.theme) {
+        val palette = when (input.theme) {
             ShareCardTheme.INDIGO_CALM -> SharePalette(
-                bgStart = Color.parseColor("#1E1B4B"),
-                bgEnd = Color.parseColor("#312E81"),
-                accent = Color.parseColor("#818CF8"),
+                bgColor = Color.parseColor("#0A0A0A"),
+                panelColor = Color.parseColor("#171717"),
+                borderColor = Color.parseColor("#333333"),
+                badgeBg = Color.WHITE,
+                badgeText = Color.parseColor("#0A0A0A"),
                 textPrimary = Color.WHITE,
-                textSecondary = Color.parseColor("#C7D2FE")
+                textSecondary = Color.parseColor("#B3B3B3"),
+                dividerColor = Color.parseColor("#383838")
             )
             ShareCardTheme.MIDNIGHT_SLATE -> SharePalette(
-                bgStart = Color.parseColor("#0F172A"),
-                bgEnd = Color.parseColor("#1E293B"),
-                accent = Color.parseColor("#38BDF8"),
-                textPrimary = Color.parseColor("#F8FAFC"),
-                textSecondary = Color.parseColor("#94A3B8")
+                bgColor = Color.parseColor("#242424"),
+                panelColor = Color.parseColor("#303030"),
+                borderColor = Color.parseColor("#4D4D4D"),
+                badgeBg = Color.parseColor("#E5E5E5"),
+                badgeText = Color.parseColor("#141414"),
+                textPrimary = Color.parseColor("#FAFAFA"),
+                textSecondary = Color.parseColor("#C4C4C4"),
+                dividerColor = Color.parseColor("#4D4D4D")
             )
             ShareCardTheme.SAGE_MINIMAL -> SharePalette(
-                bgStart = Color.parseColor("#064E3B"),
-                bgEnd = Color.parseColor("#0F766E"),
-                accent = Color.parseColor("#34D399"),
-                textPrimary = Color.WHITE,
-                textSecondary = Color.parseColor("#A7F3D0")
+                bgColor = Color.WHITE,
+                panelColor = Color.parseColor("#F5F5F5"),
+                borderColor = Color.parseColor("#D4D4D4"),
+                badgeBg = Color.parseColor("#0A0A0A"),
+                badgeText = Color.WHITE,
+                textPrimary = Color.parseColor("#0A0A0A"),
+                textSecondary = Color.parseColor("#525252"),
+                dividerColor = Color.parseColor("#D4D4D4")
             )
         }
 
+        // Solid flat monochrome background (no gradient)
         val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), bgStart, bgEnd, Shader.TileMode.CLAMP)
+            color = palette.bgColor
         }
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Subtle decorative card panel
+        // Flat card panel with crisp monochrome stroke
         val cardPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(32, 255, 255, 255)
+            color = palette.panelColor
+        }
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = palette.borderColor
         }
         val cardRect = RectF(76f, 110f, width - 76f, height - 110f)
         canvas.drawRoundRect(cardRect, 48f, 48f, cardPaint)
+        canvas.drawRoundRect(cardRect, 48f, 48f, borderPaint)
 
-        // Accent pill badge
-        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = accent }
-        canvas.drawRoundRect(RectF(132f, 176f, 460f, 240f), 32f, 32f, badgePaint)
+        // Monochrome pill badge
+        val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = palette.badgeBg }
+        canvas.drawRoundRect(RectF(132f, 176f, 480f, 240f), 32f, 32f, badgePaint)
 
         val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0F172A")
+            color = palette.badgeText
             textSize = 32f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -386,7 +400,7 @@ class GenerateShareCardUseCase {
         // Display name if provided
         if (input.displayName.isNotBlank()) {
             val namePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = textSecondary
+                color = palette.textSecondary
                 textSize = 38f
                 typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
             }
@@ -395,7 +409,7 @@ class GenerateShareCardUseCase {
 
         // Big metric
         val metricPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textPrimary
+            color = palette.textPrimary
             textSize = 148f
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
         }
@@ -403,7 +417,7 @@ class GenerateShareCardUseCase {
 
         // Headline (wrapped cleanly across 2 lines if needed)
         val headlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textPrimary
+            color = palette.textPrimary
             textSize = 54f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -411,14 +425,14 @@ class GenerateShareCardUseCase {
 
         // Subline
         val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textSecondary
+            color = palette.textSecondary
             textSize = 38f
         }
         drawWrappedText(canvas, input.subline, 132f, 845f, width - 264f, 52f, subPaint)
 
         // Divider
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(65, 255, 255, 255)
+            color = palette.dividerColor
             strokeWidth = 2f
         }
         canvas.drawLine(132f, 1020f, width - 132f, 1020f, dividerPaint)
@@ -430,13 +444,13 @@ class GenerateShareCardUseCase {
             input.footerBreakdown
         }
         val footerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = textSecondary
+            color = palette.textSecondary
             textSize = 34f
         }
         canvas.drawText(footerText, 132f, 1095f, footerPaint)
 
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = accent
+            color = palette.textPrimary
             textSize = 36f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
@@ -484,10 +498,13 @@ class GenerateShareCardUseCase {
     }
 
     private data class SharePalette(
-        val bgStart: Int,
-        val bgEnd: Int,
-        val accent: Int,
+        val bgColor: Int,
+        val panelColor: Int,
+        val borderColor: Int,
+        val badgeBg: Int,
+        val badgeText: Int,
         val textPrimary: Int,
-        val textSecondary: Int
+        val textSecondary: Int,
+        val dividerColor: Int
     )
 }

@@ -21,7 +21,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -41,6 +43,9 @@ import com.example.ui.onboarding.OnboardingScreen
 import com.example.ui.onboarding.PermissionSetupScreen
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.statistics.StatisticsScreen
+import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.viewmodel.ScrollMeterUiState
 import com.example.ui.viewmodel.ScrollMeterViewModel
 
@@ -63,6 +68,7 @@ private data class BottomTab(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
+    val selectedTint: Color?,
     val tag: String
 )
 
@@ -116,10 +122,10 @@ fun ScrollMeterRoot(
 
     val bottomTabs = remember {
         listOf(
-            BottomTab(Routes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home, "tab_home"),
-            BottomTab(Routes.STATS, "Stats", Icons.Filled.BarChart, Icons.Outlined.BarChart, "tab_stats"),
-            BottomTab(Routes.DETOX, "Detox", Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement, "tab_detox"),
-            BottomTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, "tab_settings")
+            BottomTab(Routes.HOME, "Home", Icons.Filled.Home, Icons.Outlined.Home, MeterAccentBlue, "tab_home"),
+            BottomTab(Routes.STATS, "Stats", Icons.Filled.BarChart, Icons.Outlined.BarChart, AccentPurple, "tab_stats"),
+            BottomTab(Routes.DETOX, "Detox", Icons.Filled.SelfImprovement, Icons.Outlined.SelfImprovement, CalmGreen, "tab_detox"),
+            BottomTab(Routes.SETTINGS, "Settings", Icons.Filled.Settings, Icons.Outlined.Settings, null, "tab_settings")
         )
     }
     val showBottomBar = currentRoute in bottomTabs.map { it.route }
@@ -145,7 +151,8 @@ fun ScrollMeterRoot(
                             icon = {
                                 Icon(
                                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                    contentDescription = tab.label
+                                    contentDescription = tab.label,
+                                    tint = if (selected && tab.selectedTint != null) tab.selectedTint else LocalContentColor.current
                                 )
                             },
                             label = { Text(tab.label) },

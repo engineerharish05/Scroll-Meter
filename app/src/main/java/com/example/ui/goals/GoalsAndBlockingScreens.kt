@@ -56,6 +56,8 @@ import com.example.domain.model.ForegroundBlockerMode
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
 import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
+import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
 import com.example.ui.viewmodel.ScrollMeterUiState
 
@@ -121,7 +123,7 @@ fun GoalsScreen(
                         text = "$globalGoal short videos / day",
                         style = MaterialTheme.typography.headlineMedium,
                         fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MeterAccentBlue
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         presets.forEach { preset ->
@@ -214,7 +216,7 @@ fun GoalsScreen(
                         Text(
                             text = "4-week gentle plan: Wk 1: $w1 → Wk 2: $w2 → Wk 3: $w3 → Wk 4: $w4 videos/day",
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
+                            color = CalmGreen
                         )
 
                         Row(
@@ -429,7 +431,7 @@ fun BlockingConfigScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Filled.Layers, contentDescription = null, tint = MeterAccentBlue)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text("Anti-Infinite-Scroll Overlay", style = MaterialTheme.typography.titleMedium)
@@ -478,7 +480,7 @@ fun BlockingConfigScreen(
                                 Text(
                                     text = "${state.settings.infiniteScrollBurstThreshold} scrolls",
                                     style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = MeterAccentBlue
                                 )
                             }
                             Slider(
@@ -516,6 +518,7 @@ fun BlockingConfigScreen(
                         Icon(
                             imageVector = Icons.Filled.Visibility,
                             contentDescription = null,
+                            tint = MeterAccentBlue,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
@@ -530,7 +533,7 @@ fun BlockingConfigScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-                    Icon(Icons.Filled.Info, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Filled.Info, contentDescription = null, tint = MeterAccentBlue)
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
                         Text("Privacy & Honest Limits", style = MaterialTheme.typography.titleMedium)
@@ -605,7 +608,7 @@ fun BlockingConfigScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Shield, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Filled.Shield, contentDescription = null, tint = CalmGreen)
                             Spacer(modifier = Modifier.width(10.dp))
                             Column {
                                 Text(rule.label.ifBlank { rule.triggerType }, style = MaterialTheme.typography.titleMedium)
@@ -626,7 +629,7 @@ fun BlockingConfigScreen(
                             rule.triggerType == BlockTriggerType.SCHEDULED_BLOCK.name
                         ) {
                             IconButton(onClick = { onDeleteRule(rule.id) }) {
-                                Icon(Icons.Filled.Delete, contentDescription = "Delete block rule")
+                                Icon(Icons.Filled.Delete, contentDescription = "Delete block rule", tint = RestrictedCoral)
                             }
                         }
                     }

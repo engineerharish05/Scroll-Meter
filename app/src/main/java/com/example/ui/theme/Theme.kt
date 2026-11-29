@@ -9,6 +9,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -33,9 +34,22 @@ private val LightColorScheme = lightColorScheme(
     onSurface = OnSurfaceLight,
     surfaceVariant = SurfaceVariantLight,
     onSurfaceVariant = OnSurfaceVariantLight,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFF121212),
+    inverseOnSurface = Color(0xFFFFFFFF),
+    inversePrimary = Color(0xFFE5E5E5),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFAFAFA),
+    surfaceContainer = Color(0xFFF2F2F2),
+    surfaceContainerHigh = Color(0xFFEBEBEB),
+    surfaceContainerHighest = Color(0xFFE2E2E2),
     outline = OutlineLight,
     outlineVariant = OutlineVariantLight,
-    error = RestrictedCoral
+    scrim = Color(0xFF000000),
+    error = ErrorLight,
+    onError = OnErrorLight,
+    errorContainer = ErrorContainerLight,
+    onErrorContainer = OnErrorContainerLight
 )
 
 private val DarkColorScheme = darkColorScheme(
@@ -57,9 +71,22 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = OnSurfaceDark,
     surfaceVariant = SurfaceVariantDark,
     onSurfaceVariant = OnSurfaceVariantDark,
+    surfaceTint = Color.Transparent,
+    inverseSurface = Color(0xFFF5F5F5),
+    inverseOnSurface = Color(0xFF0A0A0A),
+    inversePrimary = Color(0xFF262626),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0E0E0E),
+    surfaceContainer = Color(0xFF161616),
+    surfaceContainerHigh = Color(0xFF1F1F1F),
+    surfaceContainerHighest = Color(0xFF292929),
     outline = OutlineDark,
     outlineVariant = OutlineVariantDark,
-    error = RestrictedCoral
+    scrim = Color(0xFF000000),
+    error = ErrorDark,
+    onError = OnErrorDark,
+    errorContainer = ErrorContainerDark,
+    onErrorContainer = OnErrorContainerDark
 )
 
 val ScrollMeterShapes = Shapes(

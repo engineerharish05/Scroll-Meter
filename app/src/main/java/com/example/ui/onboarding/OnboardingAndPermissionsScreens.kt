@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,16 +53,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.domain.model.PermissionStatusSnapshot
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
+import com.example.ui.theme.RestrictedCoral
+import com.example.ui.theme.WarningAmber
 
 private data class OnboardingPage(
     val icon: ImageVector,
+    val accentColor: Color,
     val badge: String,
     val title: String,
     val body: String
@@ -76,18 +86,21 @@ fun OnboardingScreen(
         listOf(
             OnboardingPage(
                 icon = Icons.Filled.PlayCircleOutline,
+                accentColor = MeterAccentBlue,
                 badge = "MINDFUL AWARENESS",
                 title = "Count every scroll",
                 body = "Screen time hides the habit. ScrollMeter counts individual Instagram Reels, YouTube Shorts, and Facebook Reels so you see your real scroll volume."
             ),
             OnboardingPage(
                 icon = Icons.Filled.Shield,
+                accentColor = CalmGreen,
                 badge = "REELS & SHORTS ONLY",
                 title = "Curb feeds, keep apps",
                 body = "When you hit a daily goal or start a detox, ScrollMeter aims to pause only short-video feeds—keeping DMs, search, profiles, and long-form video accessible."
             ),
             OnboardingPage(
                 icon = Icons.Filled.Lock,
+                accentColor = AccentPurple,
                 badge = "PRIVACY FIRST",
                 title = "100% local on your phone",
                 body = "No account, no cloud upload, no screen recording, and no message reading. Permissions are requested contextually only when you choose to enable them."
@@ -120,11 +133,21 @@ fun OnboardingScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "ScrollMeter",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.app_logo),
+                            contentDescription = "ScrollMeter logo",
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "ScrollMeter",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     TextButton(
                         onClick = onFinished,
                         modifier = Modifier.testTag("onboarding_skip_button")
@@ -141,13 +164,13 @@ fun OnboardingScreen(
                         modifier = Modifier
                             .size(96.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
+                            .background(current.accentColor.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = current.icon,
                             contentDescription = current.title,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = current.accentColor,
                             modifier = Modifier.size(44.dp)
                         )
                     }
@@ -157,7 +180,7 @@ fun OnboardingScreen(
                     Text(
                         text = current.badge,
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = current.accentColor
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -192,7 +215,7 @@ fun OnboardingScreen(
                                     .size(width = if (idx == pageIndex) 24.dp else 8.dp, height = 8.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (idx == pageIndex) MaterialTheme.colorScheme.primary
+                                        if (idx == pageIndex) current.accentColor
                                         else MaterialTheme.colorScheme.outlineVariant
                                     )
                             )
@@ -288,7 +311,7 @@ fun PermissionSetupScreen(
                     Icon(
                         imageVector = Icons.Filled.VerifiedUser,
                         contentDescription = "Local privacy guarantee",
-                        tint = MaterialTheme.colorScheme.primary
+                        tint = CalmGreen
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
@@ -308,6 +331,7 @@ fun PermissionSetupScreen(
 
             PermissionCard(
                 icon = Icons.Filled.AccessibilityNew,
+                accentColor = MeterAccentBlue,
                 title = "Feed Detector (Accessibility Service)",
                 purpose = "Detects Reels & Shorts transitions structurally so ScrollMeter counts individual videos instead of every swipe, and powers feed-only exit during blocking.",
                 granted = permissions.accessibilityEnabled,
@@ -318,6 +342,7 @@ fun PermissionSetupScreen(
 
             PermissionCard(
                 icon = Icons.Filled.Layers,
+                accentColor = AccentPurple,
                 title = "Floating Scroll Meter (Display Over Apps)",
                 purpose = "Shows the live draggable counter pill while you watch Reels or Shorts, and displays the calm pause curtain when a limit or detox is active.",
                 granted = permissions.overlayGranted,
@@ -328,6 +353,7 @@ fun PermissionSetupScreen(
 
             PermissionCard(
                 icon = Icons.Filled.BarChart,
+                accentColor = WarningAmber,
                 title = "Usage Access (Optional)",
                 purpose = "Improves foreground app awareness and verifies supported platform activity alongside accessibility events.",
                 granted = permissions.usageAccessGranted,
@@ -338,6 +364,7 @@ fun PermissionSetupScreen(
 
             PermissionCard(
                 icon = Icons.Filled.Notifications,
+                accentColor = RestrictedCoral,
                 title = "Notifications (Android 13+)",
                 purpose = "Sends gentle, non-shaming alerts when you approach your daily goal or complete a detox timer.",
                 granted = permissions.notificationsGranted,
@@ -370,6 +397,7 @@ fun PermissionSetupScreen(
 @Composable
 private fun PermissionCard(
     icon: ImageVector,
+    accentColor: Color,
     title: String,
     purpose: String,
     granted: Boolean,
@@ -392,7 +420,7 @@ private fun PermissionCard(
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = if (granted) CalmGreen else MaterialTheme.colorScheme.primary
+                        tint = if (granted) CalmGreen else accentColor
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(text = title, style = MaterialTheme.typography.titleMedium)

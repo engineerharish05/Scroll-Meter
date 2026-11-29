@@ -34,9 +34,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.database.entity.DailySummaryEntity
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
 import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.MeterAccentBlue
+import com.example.ui.theme.RestrictedCoral
+import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.YouTubeAccent
 import com.example.ui.viewmodel.ScrollMeterUiState
 import com.example.utils.DateTimeUtils
@@ -158,7 +162,7 @@ fun StatisticsScreen(
                             Icon(
                                 imageVector = Icons.Filled.BarChart,
                                 contentDescription = "Empty statistics",
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = MeterAccentBlue
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
@@ -181,8 +185,8 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        KpiCard("Total Videos", "$totalVideos", "Avg $avgPerDay/day", Modifier.weight(1f))
-                        KpiCard("Goal Success", "$goalSuccessRate%", "$goalSuccessDays/$trackedDays days", Modifier.weight(1f))
+                        KpiCard("Total Videos", "$totalVideos", "Avg $avgPerDay/day", MeterAccentBlue, Modifier.weight(1f))
+                        KpiCard("Goal Success", "$goalSuccessRate%", "$goalSuccessDays/$trackedDays days", CalmGreen, Modifier.weight(1f))
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Row(
@@ -193,12 +197,14 @@ fun StatisticsScreen(
                             "Avg Session",
                             "$avgVideosPerSession vids",
                             DateTimeUtils.formatDurationShort(avgSessionDurationSec),
+                            AccentPurple,
                             Modifier.weight(1f)
                         )
                         KpiCard(
                             "vs Baseline",
                             if (reductionFromBaselinePct >= 0) "-$reductionFromBaselinePct%" else "+${-reductionFromBaselinePct}%",
                             "Base: $baseline/day",
+                            if (reductionFromBaselinePct >= 0) CalmGreen else RestrictedCoral,
                             Modifier.weight(1f)
                         )
                     }
@@ -241,7 +247,13 @@ fun StatisticsScreen(
 }
 
 @Composable
-private fun KpiCard(title: String, value: String, subtitle: String, modifier: Modifier = Modifier) {
+private fun KpiCard(
+    title: String,
+    value: String,
+    subtitle: String,
+    accentColor: androidx.compose.ui.graphics.Color,
+    modifier: Modifier = Modifier
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
@@ -256,15 +268,15 @@ private fun KpiCard(title: String, value: String, subtitle: String, modifier: Mo
                 fontFamily = MaterialTheme.typography.displayLarge.fontFamily
             )
             Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = accentColor)
         }
     }
 }
 
 @Composable
 private fun DailyHistoryChartCard(summaries: List<DailySummaryEntity>) {
-    val barColor = MaterialTheme.colorScheme.primary
     val achievedColor = CalmGreen
+    val exceededColor = RestrictedCoral
     val maxCount = (summaries.maxOfOrNull { maxOf(it.totalVideos, it.goal) } ?: 10).coerceAtLeast(10)
 
     Card(
@@ -275,7 +287,7 @@ private fun DailyHistoryChartCard(summaries: List<DailySummaryEntity>) {
             Text("Usage Trend", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Green bars stayed within your daily goal.",
+                text = "Green bars stayed within your daily goal; red bars exceeded it.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -296,7 +308,7 @@ private fun DailyHistoryChartCard(summaries: List<DailySummaryEntity>) {
                     val x = idx * slotWidth + (slotWidth - barWidth) / 2f
                     val y = size.height - barHeight
                     drawRoundRect(
-                        color = if (summary.goalAchieved) achievedColor else barColor,
+                        color = if (summary.goalAchieved) achievedColor else exceededColor,
                         topLeft = Offset(x, y),
                         size = Size(barWidth, barHeight),
                         cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
@@ -363,7 +375,8 @@ private fun PlatformShareRow(
 
 @Composable
 private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLabel: String) {
-    val activeColor = MaterialTheme.colorScheme.primary
+    val activeColor = MeterAccentBlue
+    val peakColor = WarningAmber
     val emptyColor = MaterialTheme.colorScheme.surfaceVariant
     val maxBucket = (hourlyBuckets.maxOrNull() ?: 1).coerceAtLeast(1)
 
@@ -381,7 +394,7 @@ private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLab
                 Text(
                     text = peakHour?.let { String.format("%02d:00", it) } ?: "—",
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    color = WarningAmber
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -394,8 +407,13 @@ private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLab
                 val barW = (slot * 0.65f).coerceAtLeast(3.dp.toPx())
                 hourlyBuckets.forEachIndexed { hr, value ->
                     val h = if (value == 0) 6.dp.toPx() else (size.height * (value.toFloat() / maxBucket)).coerceAtLeast(10.dp.toPx())
+                    val barTint = when {
+                        value == 0 -> emptyColor
+                        hr == peakHour -> peakColor
+                        else -> activeColor
+                    }
                     drawRoundRect(
-                        color = if (value == 0) emptyColor else activeColor,
+                        color = barTint,
                         topLeft = Offset(hr * slot + (slot - barW) / 2f, size.height - h),
                         size = Size(barW, h),
                         cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())

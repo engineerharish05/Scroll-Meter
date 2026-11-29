@@ -1,6 +1,7 @@
 package com.example.ui.achievements
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -56,6 +56,8 @@ import com.example.domain.model.ShareCardTheme
 import com.example.domain.model.ShareCardType
 import com.example.domain.usecase.GenerateShareCardUseCase
 import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
+import com.example.ui.theme.WarningAmber
 import com.example.ui.viewmodel.ScrollMeterUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +106,7 @@ fun AchievementsScreen(
                         Icon(
                             Icons.Filled.LocalFireDepartment,
                             contentDescription = "Current streak",
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = WarningAmber,
                             modifier = Modifier.size(30.dp)
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -209,10 +211,42 @@ fun ShareCardPreviewScreen(
 
     val cardData = buildCardInput(cardType, cardTheme)
 
-    val (bgColors, accentColor) = when (cardTheme) {
-        ShareCardTheme.INDIGO_CALM -> listOf(Color(0xFF1E1B4B), Color(0xFF312E81)) to Color(0xFF818CF8)
-        ShareCardTheme.MIDNIGHT_SLATE -> listOf(Color(0xFF0F172A), Color(0xFF1E293B)) to Color(0xFF38BDF8)
-        ShareCardTheme.SAGE_MINIMAL -> listOf(Color(0xFF064E3B), Color(0xFF0F766E)) to Color(0xFF34D399)
+    val cardBgColor: Color
+    val cardBorderColor: Color
+    val badgeBgColor: Color
+    val badgeTextColor: Color
+    val cardPrimaryText: Color
+    val cardSecondaryText: Color
+    val cardDividerColor: Color
+
+    when (cardTheme) {
+        ShareCardTheme.INDIGO_CALM -> {
+            cardBgColor = Color(0xFF0A0A0A)
+            cardBorderColor = Color(0xFF333333)
+            badgeBgColor = Color.White
+            badgeTextColor = Color(0xFF0A0A0A)
+            cardPrimaryText = Color.White
+            cardSecondaryText = Color(0xFFB3B3B3)
+            cardDividerColor = Color(0xFF333333)
+        }
+        ShareCardTheme.MIDNIGHT_SLATE -> {
+            cardBgColor = Color(0xFF262626)
+            cardBorderColor = Color(0xFF4D4D4D)
+            badgeBgColor = Color(0xFFE5E5E5)
+            badgeTextColor = Color(0xFF141414)
+            cardPrimaryText = Color(0xFFFAFAFA)
+            cardSecondaryText = Color(0xFFC4C4C4)
+            cardDividerColor = Color(0xFF4D4D4D)
+        }
+        ShareCardTheme.SAGE_MINIMAL -> {
+            cardBgColor = Color.White
+            cardBorderColor = Color(0xFFD4D4D4)
+            badgeBgColor = Color(0xFF0A0A0A)
+            badgeTextColor = Color.White
+            cardPrimaryText = Color(0xFF0A0A0A)
+            cardSecondaryText = Color(0xFF525252)
+            cardDividerColor = Color(0xFFD4D4D4)
+        }
     }
 
     Scaffold(
@@ -235,12 +269,13 @@ fun ShareCardPreviewScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Live Card Preview
+            // Live Card Preview (strictly flat monochrome, no gradient)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(MaterialTheme.shapes.large)
-                    .background(Brush.linearGradient(bgColors))
+                    .background(cardBgColor)
+                    .border(1.dp, cardBorderColor, MaterialTheme.shapes.large)
                     .padding(24.dp)
                     .testTag("share_card_preview_box")
             ) {
@@ -248,47 +283,47 @@ fun ShareCardPreviewScreen(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(accentColor)
+                            .background(badgeBgColor)
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = cardType.label.uppercase(),
                             style = MaterialTheme.typography.labelMedium,
-                            color = Color(0xFF0F172A)
+                            color = badgeTextColor
                         )
                     }
                     if (cardData.displayName.isNotBlank()) {
                         Text(
                             text = cardData.displayName,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = cardSecondaryText
                         )
                     }
                     Text(
                         text = cardData.primaryMetric,
                         style = MaterialTheme.typography.displayLarge,
-                        color = Color.White
+                        color = cardPrimaryText
                     )
                     Text(
                         text = cardData.headline,
                         style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
+                        color = cardPrimaryText
                     )
                     Text(
                         text = cardData.subline,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.8f)
+                        color = cardSecondaryText
                     )
-                    HorizontalDivider(color = Color.White.copy(alpha = 0.22f))
+                    HorizontalDivider(color = cardDividerColor)
                     Text(
                         text = if (cardData.hideBreakdown) "Tracked locally with ScrollMeter" else cardData.footerBreakdown,
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = cardSecondaryText
                     )
                     Text(
                         text = "ScrollMeter • Count every scroll.",
                         style = MaterialTheme.typography.labelLarge,
-                        color = accentColor
+                        color = cardPrimaryText
                     )
                 }
             }
@@ -382,7 +417,7 @@ fun ShareCardPreviewScreen(
                         .height(50.dp)
                         .testTag("share_card_save_btn")
                 ) {
-                    Icon(Icons.Filled.Download, contentDescription = null)
+                    Icon(Icons.Filled.Download, contentDescription = null, tint = MeterAccentBlue)
                     Spacer(modifier = Modifier.width(8.dp))
                     Text("Save Image")
                 }

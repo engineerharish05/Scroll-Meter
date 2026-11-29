@@ -155,7 +155,7 @@ class BlockerOverlayManager(
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding((28 * dp).toInt(), (40 * dp).toInt(), (28 * dp).toInt(), (40 * dp).toInt())
-                setBackgroundColor(Color.parseColor("#EE0F172A"))
+                setBackgroundColor(Color.parseColor("#F0000000"))
             }
 
             val card = LinearLayout(context).apply {
@@ -163,15 +163,15 @@ class BlockerOverlayManager(
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding((24 * dp).toInt(), (28 * dp).toInt(), (24 * dp).toInt(), (28 * dp).toInt())
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1E293B"))
+                    setColor(Color.parseColor("#141414"))
                     cornerRadius = 24 * dp
-                    setStroke((1.5f * dp).toInt(), Color.parseColor("#6366F1"))
+                    setStroke((1.5f * dp).toInt(), Color.parseColor("#404040"))
                 }
             }
 
             val badge = TextView(context).apply {
                 text = badgeText
-                setTextColor(Color.parseColor("#A5B4FC"))
+                setTextColor(Color.parseColor("#B3B3B3"))
                 textSize = 12f
                 typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 gravity = Gravity.CENTER
@@ -188,7 +188,7 @@ class BlockerOverlayManager(
 
             val reason = TextView(context).apply {
                 text = reasonText
-                setTextColor(Color.parseColor("#CBD5E1"))
+                setTextColor(Color.parseColor("#E5E5E5"))
                 textSize = 15f
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, (16 * dp).toInt())
@@ -197,7 +197,7 @@ class BlockerOverlayManager(
 
             val stats = TextView(context).apply {
                 text = statsText
-                setTextColor(Color.parseColor("#94A3B8"))
+                setTextColor(Color.parseColor("#A3A3A3"))
                 textSize = 13f
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, (24 * dp).toInt())
@@ -207,10 +207,11 @@ class BlockerOverlayManager(
             val primaryButton = Button(context).apply {
                 text = primaryButtonText
                 contentDescription = primaryButtonText
-                setTextColor(Color.WHITE)
+                setTextColor(Color.parseColor("#0A0A0A"))
+                typeface = Typeface.DEFAULT_BOLD
                 isAllCaps = false
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#4F46E5"))
+                    setColor(Color.WHITE)
                     cornerRadius = 14 * dp
                 }
                 minimumHeight = (48 * dp).toInt()
@@ -228,7 +229,7 @@ class BlockerOverlayManager(
                 val overrideBtn = Button(context).apply {
                     text = secondaryButtonText
                     contentDescription = secondaryButtonText
-                    setTextColor(Color.parseColor("#94A3B8"))
+                    setTextColor(Color.parseColor("#B3B3B3"))
                     isAllCaps = false
                     setBackgroundColor(Color.TRANSPARENT)
                     minimumHeight = (48 * dp).toInt()

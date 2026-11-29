@@ -79,7 +79,7 @@ class ScrollMeterNotificationManager(private val context: Context) {
         )
 
         return NotificationCompat.Builder(context, CHANNEL_TRACKING)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_scrollmeter)
             .setContentTitle("ScrollMeter Active • $todayTotal / $goal today")
             .setContentText(statusText)
             .setOngoing(true)
@@ -93,7 +93,7 @@ class ScrollMeterNotificationManager(private val context: Context) {
     fun showLimitWarning(currentCount: Int, goal: Int) {
         if (!canPostNotifications()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_scrollmeter)
             .setContentTitle("Mindful check-in")
             .setContentText("You've watched $currentCount of $goal short videos today. A quick breather can reset your focus.")
             .setAutoCancel(true)
@@ -104,7 +104,7 @@ class ScrollMeterNotificationManager(private val context: Context) {
     fun showDetoxCompleted(durationMinutes: Int) {
         if (!canPostNotifications()) return
         val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_stat_scrollmeter)
             .setContentTitle("Detox session complete")
             .setContentText("You stayed away from short-form feeds for $durationMinutes minutes. Great focus.")
             .setAutoCancel(true)

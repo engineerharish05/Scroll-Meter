@@ -44,13 +44,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.ThemePreference
+import com.example.ui.theme.AccentPurple
+import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
+import com.example.ui.theme.WarningAmber
 import com.example.ui.viewmodel.ScrollMeterUiState
 
 @Composable
@@ -107,7 +112,7 @@ fun SettingsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.Layers, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Icon(Icons.Filled.Layers, contentDescription = null, tint = MeterAccentBlue)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Floating Scroll Meter", style = MaterialTheme.typography.titleMedium)
                         }
@@ -293,12 +298,12 @@ fun SettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column {
-                        SettingsNavRow(Icons.Filled.Security, "Permissions & Privacy Status", "Manage Accessibility, Overlay, Usage Access", "settings_nav_permissions", onOpenPermissions)
-                        SettingsNavRow(Icons.Filled.Flag, "Daily Goals & Adaptive Reduction", "Configure global and per-app limits", "settings_nav_goals", onOpenGoals)
-                        SettingsNavRow(Icons.Filled.Shield, "Reels/Shorts Blocking Rules", "Feed-only triggers & override settings", "settings_nav_blocking", onOpenBlocking)
-                        SettingsNavRow(Icons.Filled.EmojiEvents, "Streaks & Achievements", "${state.unlockedAchievements.size} badges unlocked", "settings_nav_achievements", onOpenAchievements)
-                        SettingsNavRow(Icons.Filled.Share, "Share Card Studio", "Generate local wellbeing summary cards", "settings_nav_share", onOpenShareCard)
-                        SettingsNavRow(Icons.Filled.BugReport, "Detection Diagnostics Lab", "Inspect live signals, confidence & run tests", "settings_nav_diagnostics", onOpenDiagnostics)
+                        SettingsNavRow(Icons.Filled.Security, CalmGreen, "Permissions & Privacy Status", "Manage Accessibility, Overlay, Usage Access", "settings_nav_permissions", onOpenPermissions)
+                        SettingsNavRow(Icons.Filled.Flag, MeterAccentBlue, "Daily Goals & Adaptive Reduction", "Configure global and per-app limits", "settings_nav_goals", onOpenGoals)
+                        SettingsNavRow(Icons.Filled.Shield, WarningAmber, "Reels/Shorts Blocking Rules", "Feed-only triggers & override settings", "settings_nav_blocking", onOpenBlocking)
+                        SettingsNavRow(Icons.Filled.EmojiEvents, WarningAmber, "Streaks & Achievements", "${state.unlockedAchievements.size} badges unlocked", "settings_nav_achievements", onOpenAchievements)
+                        SettingsNavRow(Icons.Filled.Share, AccentPurple, "Share Card Studio", "Generate local wellbeing summary cards", "settings_nav_share", onOpenShareCard)
+                        SettingsNavRow(Icons.Filled.BugReport, MeterAccentBlue, "Detection Diagnostics Lab", "Inspect live signals, confidence & run tests", "settings_nav_diagnostics", onOpenDiagnostics)
                     }
                 }
             }
@@ -317,7 +322,7 @@ fun SettingsScreen(
                                 .fillMaxWidth()
                                 .testTag("settings_export_btn")
                         ) {
-                            Icon(Icons.Filled.Download, contentDescription = null)
+                            Icon(Icons.Filled.Download, contentDescription = null, tint = MeterAccentBlue)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Export Local History (JSON)")
                         }
@@ -331,12 +336,15 @@ fun SettingsScreen(
                         }
                         Button(
                             onClick = { showDeleteAllConfirm = true },
-                            colors = ButtonDefaults.buttonColors(containerColor = RestrictedCoral),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.onSurface,
+                                contentColor = MaterialTheme.colorScheme.surface
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("settings_delete_all_btn")
                         ) {
-                            Icon(Icons.Filled.DeleteForever, contentDescription = null)
+                            Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = RestrictedCoral)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Delete All User Data")
                         }
@@ -372,7 +380,10 @@ fun SettingsScreen(
             text = { Text("Permanently erases all local history, goals, detox records, achievements, rules, and preferences from this device.") },
             confirmButton = {
                 Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = RestrictedCoral),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onSurface,
+                        contentColor = MaterialTheme.colorScheme.surface
+                    ),
                     onClick = {
                         onDeleteAllData()
                         showDeleteAllConfirm = false
@@ -389,6 +400,7 @@ fun SettingsScreen(
 @Composable
 private fun SettingsNavRow(
     icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
     tag: String,
@@ -402,7 +414,7 @@ private fun SettingsNavRow(
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary)
+        Icon(icon, contentDescription = title, tint = iconTint)
         Spacer(modifier = Modifier.width(14.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium)

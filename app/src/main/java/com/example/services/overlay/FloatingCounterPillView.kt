@@ -65,7 +65,7 @@ class FloatingCounterPillView(
         orientation = VERTICAL
         elevation = 10f * dp
         setPadding((10 * dp).toInt(), (7 * dp).toInt(), (12 * dp).toInt(), (7 * dp).toInt())
-        background = createPillDrawable("#E6111827", "#6366F1")
+        background = createPillDrawable("#EB0A0A0A", "#525252")
 
         // Top compact row: [Mini Progress Ring] [Count Text] [Platform Dot]
         val headerRow = LinearLayout(context).apply {
@@ -94,7 +94,7 @@ class FloatingCounterPillView(
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#818CF8"))
+                setColor(Color.parseColor("#FFFFFF"))
             }
             visibility = GONE
         }
@@ -113,7 +113,7 @@ class FloatingCounterPillView(
 
         subtitleView = TextView(context).apply {
             text = "ScrollMeter active"
-            setTextColor(Color.parseColor("#CBD5E1"))
+            setTextColor(Color.parseColor("#D4D4D4"))
             textSize = 11f
             typeface = sansTypeface
         }
@@ -124,16 +124,16 @@ class FloatingCounterPillView(
             setPadding(0, (6 * dp).toInt(), 0, 0)
         }
 
-        val openChip = createActionChip("Dashboard", "#312E81", "#E0E7FF") {
+        val openChip = createActionChip("Dashboard", "#FFFFFF", "#0A0A0A") {
             onOpenDashboard()
         }
-        detoxChip = createActionChip("15m Detox", "#064E3B", "#A7F3D0") {
+        detoxChip = createActionChip("15m Detox", "#2E2E2E", "#FFFFFF") {
             onStartQuickDetox()
         }
-        hideChip = createActionChip("Hide 10m", "#1E293B", "#CBD5E1") {
+        hideChip = createActionChip("Hide 10m", "#222222", "#D4D4D4") {
             onHideTemporarily()
         }
-        val collapseChip = createActionChip("−", "#1E293B", "#94A3B8") {
+        val collapseChip = createActionChip("−", "#1F1F1F", "#A3A3A3") {
             onToggleExpanded()
         }
 
@@ -154,11 +154,11 @@ class FloatingCounterPillView(
             .coerceIn(0f, 1f)
 
         val palette = when (state.mode) {
-            OverlayMode.COMPACT -> PillPalette("#E60F172A", "#6366F1", "#818CF8")
-            OverlayMode.PROGRESS -> PillPalette("#EE111827", "#6366F1", "#818CF8")
-            OverlayMode.WARNING -> PillPalette("#EE451A03", "#F59E0B", "#FBBF24")
-            OverlayMode.DETOX -> PillPalette("#EE064E3B", "#10B981", "#34D399")
-            OverlayMode.BLOCKED -> PillPalette("#EE450A0A", "#EF4444", "#F87171")
+            OverlayMode.COMPACT -> PillPalette("#EB0A0A0A", "#383838", "#3B82F6")
+            OverlayMode.PROGRESS -> PillPalette("#F2121212", "#404040", "#3B82F6")
+            OverlayMode.WARNING -> PillPalette("#F2121212", "#F59E0B", "#F59E0B")
+            OverlayMode.DETOX -> PillPalette("#F2121212", "#10B981", "#10B981")
+            OverlayMode.BLOCKED -> PillPalette("#FA0A0A0A", "#EF4444", "#EF4444")
         }
 
         background = createPillDrawable(palette.bgHex, palette.borderHex)
@@ -170,7 +170,7 @@ class FloatingCounterPillView(
             val dotColor = when (state.foregroundPlatform) {
                 ShortVideoPlatform.INSTAGRAM -> "#E1306C"
                 ShortVideoPlatform.YOUTUBE -> "#EF4444"
-                ShortVideoPlatform.FACEBOOK -> "#3B82F6"
+                ShortVideoPlatform.FACEBOOK -> "#2563EB"
             }
             (platformDotView.background as? GradientDrawable)?.setColor(Color.parseColor(dotColor))
         } else {
@@ -265,7 +265,7 @@ class FloatingCounterPillView(
         }
         private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = Color.parseColor("#818CF8")
+            color = Color.parseColor("#3B82F6")
             strokeCap = Paint.Cap.ROUND
         }
         private val rect = RectF()

@@ -1,7 +1,9 @@
 package com.example.ui.dashboard
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,23 +23,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,13 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,13 +53,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.database.entity.SessionEntity
 import com.example.domain.model.ShortVideoPlatform
+import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
 import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
 import com.example.ui.theme.YouTubeAccent
@@ -89,8 +84,6 @@ fun DashboardScreen(
     onManualCorrection: (ShortVideoPlatform, Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var showCorrectionDialog by remember { mutableStateOf(false) }
-
     val todayTotal = state.todaySummary?.totalVideos ?: 0
     val goal = state.effectiveDailyGoal.coerceAtLeast(1)
     val igCount = state.todaySummary?.instagramCount ?: 0
@@ -116,38 +109,61 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "ScrollMeter",
-                            style = MaterialTheme.typography.headlineMedium
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(id = R.drawable.app_logo),
+                            contentDescription = "ScrollMeter logo",
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
                         )
-                        Text(
-                            text = when {
-                                state.settings.trackingPaused -> "Tracking paused"
-                                state.permissions.accessibilityServiceRunning -> "Accessibility Guard connected"
-                                state.permissions.accessibilityEnabled -> "Accessibility Service enabled"
-                                else -> "Accessibility check: disabled"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (state.permissions.accessibilityEnabled && !state.settings.trackingPaused) {
-                                CalmGreen
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            }
-                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "ScrollMeter",
+                                style = MaterialTheme.typography.headlineMedium
+                            )
+                            Text(
+                                text = when {
+                                    state.settings.trackingPaused -> "Tracking paused"
+                                    state.permissions.accessibilityServiceRunning -> "Accessibility Guard connected"
+                                    state.permissions.accessibilityEnabled -> "Accessibility Service enabled"
+                                    else -> "Accessibility check: disabled"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (state.permissions.accessibilityEnabled && !state.settings.trackingPaused) {
+                                    CalmGreen
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         IconButton(
                             onClick = onOpenShareCard,
                             modifier = Modifier.testTag("dashboard_share_btn")
                         ) {
-                            Icon(Icons.Filled.Share, contentDescription = "Share progress card")
+                            Icon(
+                                Icons.Filled.Share,
+                                contentDescription = "Share progress card",
+                                tint = AccentPurple
+                            )
                         }
                         IconButton(
                             onClick = onOpenDiagnostics,
                             modifier = Modifier.testTag("dashboard_diagnostics_btn")
                         ) {
-                            Icon(Icons.Filled.BugReport, contentDescription = "Open Detection Diagnostics Lab")
+                            Icon(
+                                Icons.Filled.BugReport,
+                                contentDescription = "Open Detection Diagnostics Lab",
+                                tint = MeterAccentBlue
+                            )
                         }
                     }
                 }
@@ -172,7 +188,7 @@ fun DashboardScreen(
                                 Icon(
                                     Icons.Filled.SelfImprovement,
                                     contentDescription = "Active Detox",
-                                    tint = MaterialTheme.colorScheme.tertiary
+                                    tint = CalmGreen
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
@@ -188,7 +204,7 @@ fun DashboardScreen(
                                 text = DateTimeUtils.formatCountdown(state.detoxRemainingMillis),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
-                                color = MaterialTheme.colorScheme.tertiary
+                                color = CalmGreen
                             )
                         }
                     }
@@ -199,7 +215,8 @@ fun DashboardScreen(
             if (!state.permissions.allCoreGranted) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
@@ -207,7 +224,7 @@ fun DashboardScreen(
                                 Icon(
                                     Icons.Filled.Security,
                                     contentDescription = "Permissions",
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MeterAccentBlue
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
@@ -252,9 +269,7 @@ fun DashboardScreen(
                     hasYesterdayData = state.yesterdayTotal > 0,
                     correctionTotal = state.todaySummary?.correctionTotal ?: 0,
                     currentStreak = state.streak.currentStreak,
-                    longestStreak = state.streak.longestStreak,
-                    onManualCorrectionClick = { showCorrectionDialog = true },
-                    onGoalClick = onOpenGoals
+                    longestStreak = state.streak.longestStreak
                 )
             }
 
@@ -377,6 +392,7 @@ fun DashboardScreen(
                 ) {
                     QuickActionTile(
                         icon = Icons.Filled.Flag,
+                        iconTint = MeterAccentBlue,
                         title = "Daily Goals",
                         subtitle = "$goal/day limit",
                         tag = "dashboard_goals_tile",
@@ -385,6 +401,7 @@ fun DashboardScreen(
                     )
                     QuickActionTile(
                         icon = Icons.Filled.Shield,
+                        iconTint = CalmGreen,
                         title = "Social Guard",
                         subtitle = if (state.settings.foregroundBlockerEnabled) {
                             "Overlay ON • ${state.settings.foregroundBlockerApps.size} apps"
@@ -403,6 +420,7 @@ fun DashboardScreen(
                 ) {
                     QuickActionTile(
                         icon = Icons.Filled.EmojiEvents,
+                        iconTint = WarningAmber,
                         title = "Streaks & Badges",
                         subtitle = "${state.unlockedAchievements.size}/10 unlocked",
                         tag = "dashboard_achievements_tile",
@@ -411,6 +429,7 @@ fun DashboardScreen(
                     )
                     QuickActionTile(
                         icon = Icons.Filled.Share,
+                        iconTint = AccentPurple,
                         title = "Share Card",
                         subtitle = "Local image",
                         tag = "dashboard_share_tile",
@@ -452,16 +471,6 @@ fun DashboardScreen(
             item { Spacer(modifier = Modifier.height(16.dp)) }
         }
     }
-
-    if (showCorrectionDialog) {
-        ManualCorrectionDialog(
-            onDismiss = { showCorrectionDialog = false },
-            onApply = { platform, delta ->
-                onManualCorrection(platform, delta)
-                showCorrectionDialog = false
-            }
-        )
-    }
 }
 
 @Composable
@@ -474,14 +483,12 @@ private fun HeroCounterCard(
     hasYesterdayData: Boolean,
     correctionTotal: Int,
     currentStreak: Int,
-    longestStreak: Int,
-    onManualCorrectionClick: () -> Unit,
-    onGoalClick: () -> Unit
+    longestStreak: Int
 ) {
     val arcColor = when {
         todayTotal >= goal -> RestrictedCoral
         progress >= 0.8f -> WarningAmber
-        else -> MaterialTheme.colorScheme.primary
+        else -> MeterAccentBlue
     }
     val trackColor = MaterialTheme.colorScheme.outlineVariant
 
@@ -543,13 +550,13 @@ private fun HeroCounterCard(
                         Text(
                             text = "incl. ${if (correctionTotal > 0) "+$correctionTotal" else "$correctionTotal"} manual",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = MeterAccentBlue
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -557,62 +564,35 @@ private fun HeroCounterCard(
             ) {
                 StatMiniPill(
                     icon = Icons.Filled.Timer,
+                    iconTint = MeterAccentBlue,
                     label = "Est. Time",
                     value = DateTimeUtils.formatDurationShort(estSeconds)
                 )
                 StatMiniPill(
                     icon = Icons.Filled.LocalFireDepartment,
+                    iconTint = WarningAmber,
                     label = "Streak",
                     value = "${currentStreak}d (best ${longestStreak}d)"
                 )
                 StatMiniPill(
                     icon = Icons.Filled.Flag,
+                    iconTint = if (!hasYesterdayData || deltaYesterday <= 0) CalmGreen else RestrictedCoral,
                     label = "vs Yesterday",
                     value = if (!hasYesterdayData) "—" else if (deltaYesterday > 0) "+$deltaYesterday" else "$deltaYesterday"
                 )
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onManualCorrectionClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .testTag("dashboard_manual_correction_btn")
-                ) {
-                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Correct Count")
-                }
-                OutlinedButton(
-                    onClick = onGoalClick,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                        .testTag("dashboard_adjust_goal_btn")
-                ) {
-                    Icon(Icons.Filled.Flag, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Adjust Goal")
-                }
             }
         }
     }
 }
 
 @Composable
-private fun StatMiniPill(icon: ImageVector, label: String, value: String) {
+private fun StatMiniPill(icon: ImageVector, iconTint: Color, label: String, value: String) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = iconTint,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
@@ -685,6 +665,7 @@ private fun PlatformMetricCard(
 @Composable
 private fun QuickActionTile(
     icon: ImageVector,
+    iconTint: Color,
     title: String,
     subtitle: String,
     tag: String,
@@ -706,13 +687,13 @@ private fun QuickActionTile(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(iconTint.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = iconTint,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -736,7 +717,7 @@ private fun SessionRowCard(session: SessionEntity) {
         ShortVideoPlatform.INSTAGRAM -> InstagramAccent
         ShortVideoPlatform.YOUTUBE -> YouTubeAccent
         ShortVideoPlatform.FACEBOOK -> FacebookAccent
-        null -> MaterialTheme.colorScheme.primary
+        null -> MeterAccentBlue
     }
 
     Card(
@@ -774,75 +755,8 @@ private fun SessionRowCard(session: SessionEntity) {
             Text(
                 text = "${session.videoCount} videos",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = accent
             )
         }
     }
-}
-
-@Composable
-private fun ManualCorrectionDialog(
-    onDismiss: () -> Unit,
-    onApply: (ShortVideoPlatform, Int) -> Unit
-) {
-    var selectedPlatform by remember { mutableStateOf(ShortVideoPlatform.INSTAGRAM) }
-    var delta by remember { mutableIntStateOf(1) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Manual Count Correction") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Corrections are stored separately so your raw automatic detection history is never silently altered.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShortVideoPlatform.entries.forEach { platform ->
-                        FilterChip(
-                            selected = selectedPlatform == platform,
-                            onClick = { selectedPlatform = platform },
-                            label = { Text(platform.displayName) }
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    IconButton(
-                        onClick = { delta-- },
-                        modifier = Modifier.testTag("correction_minus_btn")
-                    ) {
-                        Icon(Icons.Filled.Remove, contentDescription = "Decrease correction")
-                    }
-                    Text(
-                        text = if (delta > 0) "+$delta" else "$delta",
-                        style = MaterialTheme.typography.displayMedium,
-                        modifier = Modifier.padding(horizontal = 24.dp)
-                    )
-                    IconButton(
-                        onClick = { delta++ },
-                        modifier = Modifier.testTag("correction_plus_btn")
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = "Increase correction")
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onApply(selectedPlatform, delta) },
-                enabled = delta != 0,
-                modifier = Modifier.testTag("correction_confirm_btn")
-            ) {
-                Text("Record Correction")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
 }
