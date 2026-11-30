@@ -1,5 +1,7 @@
 package com.example.ui.navigation
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
@@ -34,6 +36,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.domain.model.BlockTriggerType
 import com.example.ui.achievements.AchievementsScreen
 import com.example.ui.achievements.ShareCardPreviewScreen
+import com.example.ui.components.FullScreenStreakCelebrationOverlay
 import com.example.ui.dashboard.DashboardScreen
 import com.example.ui.detox.DetoxScreen
 import com.example.ui.diagnostics.DiagnosticsLabScreen
@@ -130,6 +133,7 @@ fun ScrollMeterRoot(
     }
     val showBottomBar = currentRoute in bottomTabs.map { it.route }
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
@@ -179,7 +183,8 @@ fun ScrollMeterRoot(
                     onOpenDiagnostics = { navController.navigate(Routes.DIAGNOSTICS) },
                     onOpenDetoxTab = { navController.navigate(Routes.DETOX) },
                     onToggleOverlay = viewModel::setOverlayEnabled,
-                    onManualCorrection = viewModel::addManualCorrection
+                    onToggleDataUsageTracking = viewModel::setDataUsageTrackingEnabled,
+                    onClaimDailyGoal = viewModel::checkInDailyGoal
                 )
             }
 
@@ -218,6 +223,8 @@ fun ScrollMeterRoot(
                     onResetOverlayPosition = viewModel::resetOverlayPosition,
                     onToggleOverlayPlatform = viewModel::setOverlayPlatformVisible,
                     onUnhideOverlay = viewModel::clearOverlayTemporaryHide,
+                    onToggleDataUsageTracking = viewModel::setDataUsageTrackingEnabled,
+                    onVideoQualityPresetChange = viewModel::setVideoQualityPreset,
                     onThemeChange = viewModel::setThemePreference,
                     onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
                     onOpenGoals = { navController.navigate(Routes.GOALS) },
@@ -301,11 +308,18 @@ fun ScrollMeterRoot(
                     onSimulateTransition = viewModel::simulateLabShortVideoTransition,
                     onSimulateExclusion = viewModel::simulateLabExcludedScreen,
                     onSimulateForegroundGuard = viewModel::simulateForegroundSocialGuard,
+                    onPreviewStreakCelebration = viewModel::previewStreakCelebration,
                     onClearLogs = viewModel::clearDiagnosticLogs,
                     onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
                     onBack = { navController.popBackStack() }
                 )
             }
         }
+    }
+
+    FullScreenStreakCelebrationOverlay(
+        event = state.activeStreakCelebration,
+        onDismiss = viewModel::dismissStreakCelebration
+    )
     }
 }

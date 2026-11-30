@@ -23,6 +23,7 @@ import com.example.tracking.accessibility.SocialMediaForegroundMonitor
 import com.example.tracking.deduplication.EventDeduplicator
 import com.example.tracking.detection.ConfidenceScorer
 import com.example.tracking.detection.DetectionDiagnosticsLogger
+import com.example.tracking.network.ShortVideoDataUsageTracker
 import com.example.tracking.transition.TransitionDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -40,6 +41,7 @@ class AppContainer(application: Application) {
     val notificationManager = ScrollMeterNotificationManager(application)
     val diagnosticsLogger = DetectionDiagnosticsLogger()
     val foregroundMonitor = SocialMediaForegroundMonitor()
+    val dataUsageTracker = ShortVideoDataUsageTracker(application)
 
     val detectShortVideoFeedUseCase = DetectShortVideoFeedUseCase()
     val transitionDetector = TransitionDetector()
@@ -67,7 +69,8 @@ class AppContainer(application: Application) {
         evaluateStreak = evaluateStreakUseCase,
         evaluateAchievement = evaluateAchievementUseCase,
         applyBlockRule = applyBlockRuleUseCase,
-        diagnosticsLogger = diagnosticsLogger
+        diagnosticsLogger = diagnosticsLogger,
+        dataUsageTracker = dataUsageTracker
     )
 
     init {

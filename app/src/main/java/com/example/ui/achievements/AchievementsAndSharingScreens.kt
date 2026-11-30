@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -90,45 +91,75 @@ fun AchievementsScreen(
                 .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Streak Hero Card (positive, non-punitive)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
-                modifier = Modifier.fillMaxWidth()
+            // Separate Streak Hero Cards: Daily Goal Streak & Detox Streak
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
-                    horizontalArrangement = Arrangement.SpaceAround,
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(1f)
+                        .testTag("achievements_goal_streak_card")
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Icon(
                             Icons.Filled.LocalFireDepartment,
-                            contentDescription = "Current streak",
+                            contentDescription = "Daily goal streak",
                             tint = WarningAmber,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(28.dp)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${state.streak.currentStreak}",
+                            text = "${state.streak.currentStreak}d",
                             style = MaterialTheme.typography.displayMedium
                         )
-                        Text("Current Streak (days)", style = MaterialTheme.typography.labelSmall)
+                        Text("Daily Goal Streak", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Best: ${state.streak.longestStreak}d",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                }
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("achievements_detox_streak_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Icon(
-                            Icons.Filled.EmojiEvents,
-                            contentDescription = "Longest streak",
+                            Icons.Filled.SelfImprovement,
+                            contentDescription = "Detox streak",
                             tint = CalmGreen,
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(28.dp)
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
-                            text = "${state.streak.longestStreak}",
+                            text = "${state.streak.detoxCurrentStreak}d",
                             style = MaterialTheme.typography.displayMedium
                         )
-                        Text("Personal Best (days)", style = MaterialTheme.typography.labelSmall)
+                        Text("Detox Streak", style = MaterialTheme.typography.labelMedium)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Best: ${state.streak.detoxLongestStreak}d",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }

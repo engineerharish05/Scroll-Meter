@@ -43,6 +43,8 @@ import com.example.data.database.entity.BlockRuleEntity
 import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.DetoxMode
 import com.example.domain.model.ShortVideoPlatform
+import com.example.ui.components.DetoxStreakWidget
+import com.example.ui.components.GoalAchievedAnimationBadge
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
@@ -84,6 +86,19 @@ fun DetoxScreen(
                     text = "Pause Reels and Shorts for a chosen period while keeping normal app features usable.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Dedicated Detox Streak Count Widget
+            item {
+                DetoxStreakWidget(
+                    currentStreak = state.streak.detoxCurrentStreak,
+                    longestStreak = state.streak.detoxLongestStreak,
+                    todayCompletedMinutes = state.todayCompletedDetoxMinutes,
+                    dailyTargetMinutes = state.settings.dailyDetoxGoalMinutes,
+                    isTodayDetoxCompleted = state.isTodayDetoxCompleted,
+                    onClick = {},
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
@@ -265,9 +280,22 @@ fun DetoxScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Daily Short-Video-Free Goal", style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Daily Short-Video-Free Goal", style = MaterialTheme.typography.titleMedium)
+                            if (state.isTodayDetoxGoalAchieved) {
+                                GoalAchievedAnimationBadge(
+                                    label = "Goal Achieved",
+                                    pulseToken = state.goalAchievementPulseToken,
+                                    compact = true
+                                )
+                            }
+                        }
                         Text(
-                            text = "Target: ${state.settings.dailyDetoxGoalMinutes} min/day without Reels or Shorts.",
+                            text = "Today: ${state.todayCompletedDetoxMinutes}m / ${state.settings.dailyDetoxGoalMinutes}m without Reels or Shorts.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )

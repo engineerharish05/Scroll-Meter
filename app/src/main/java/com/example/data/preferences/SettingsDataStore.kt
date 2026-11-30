@@ -17,6 +17,7 @@ import com.example.domain.model.ForegroundBlockerMode
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
 import com.example.domain.model.ThemePreference
+import com.example.domain.model.VideoQualityPreset
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -51,6 +52,8 @@ class SettingsDataStore(private val context: Context) {
         val DAILY_DETOX_GOAL_MIN = intPreferencesKey("daily_detox_goal_min")
         val DISPLAY_NAME = stringPreferencesKey("display_name")
         val HIDE_EXACT_SHARE = booleanPreferencesKey("hide_exact_share")
+        val DATA_USAGE_TRACKING_ENABLED = booleanPreferencesKey("data_usage_tracking_enabled")
+        val VIDEO_QUALITY_PRESET = stringPreferencesKey("video_quality_preset")
     }
 
     val settingsFlow: Flow<AppSettings> = context.scrollMeterDataStore.data.map { prefs ->
@@ -92,7 +95,11 @@ class SettingsDataStore(private val context: Context) {
             foregroundSnoozeUntilMillis = prefs[Keys.FOREGROUND_SNOOZE_UNTIL] ?: 0L,
             dailyDetoxGoalMinutes = prefs[Keys.DAILY_DETOX_GOAL_MIN] ?: 60,
             displayName = prefs[Keys.DISPLAY_NAME] ?: "",
-            hideExactBreakdownOnShare = prefs[Keys.HIDE_EXACT_SHARE] ?: false
+            hideExactBreakdownOnShare = prefs[Keys.HIDE_EXACT_SHARE] ?: false,
+            dataUsageTrackingEnabled = prefs[Keys.DATA_USAGE_TRACKING_ENABLED] ?: false,
+            videoQualityPreset = prefs[Keys.VIDEO_QUALITY_PRESET]
+                ?.let { runCatching { VideoQualityPreset.valueOf(it) }.getOrNull() }
+                ?: VideoQualityPreset.STANDARD
         )
     }
 
@@ -206,6 +213,14 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setHideExactBreakdownOnShare(hide: Boolean) {
         context.scrollMeterDataStore.edit { it[Keys.HIDE_EXACT_SHARE] = hide }
+    }
+
+    suspend fun setDataUsageTrackingEnabled(enabled: Boolean) {
+        context.scrollMeterDataStore.edit { it[Keys.DATA_USAGE_TRACKING_ENABLED] = enabled }
+    }
+
+    suspend fun setVideoQualityPreset(preset: VideoQualityPreset) {
+        context.scrollMeterDataStore.edit { it[Keys.VIDEO_QUALITY_PRESET] = preset.name }
     }
 
     suspend fun clearAll() {

@@ -204,6 +204,9 @@ interface DetoxSessionDao {
     @Query("SELECT COUNT(*) FROM detox_sessions WHERE completed = 1")
     suspend fun getCompletedCount(): Int
 
+    @Query("SELECT * FROM detox_sessions WHERE completed = 1 ORDER BY startTime ASC")
+    suspend fun getCompletedSessions(): List<DetoxSessionEntity>
+
     @Query("DELETE FROM detox_sessions")
     suspend fun deleteAll()
 }

@@ -1,5 +1,17 @@
 package com.example.ui.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -43,6 +56,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,6 +75,11 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.database.entity.SessionEntity
 import com.example.domain.model.ShortVideoPlatform
+import com.example.domain.model.VideoQualityPreset
+import com.example.tracking.network.DataUsageFormatter
+import com.example.tracking.network.ShortVideoDataUsageCalculator
+import com.example.ui.components.GoalAchievedAnimationBadge
+import com.example.ui.components.SeparateStreakWidgetsRow
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
@@ -81,7 +102,8 @@ fun DashboardScreen(
     onOpenDiagnostics: () -> Unit,
     onOpenDetoxTab: () -> Unit,
     onToggleOverlay: (Boolean) -> Unit,
-    onManualCorrection: (ShortVideoPlatform, Int) -> Unit,
+    onToggleDataUsageTracking: (Boolean) -> Unit,
+    onClaimDailyGoal: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val todayTotal = state.todaySummary?.totalVideos ?: 0
@@ -258,7 +280,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Hero Daily Counter Gauge Card
+            // Hero Daily Counter Gauge Card with smooth Goal Achieved animation
             item {
                 HeroCounterCard(
                     todayTotal = todayTotal,
@@ -268,8 +290,31 @@ fun DashboardScreen(
                     deltaYesterday = deltaYesterday,
                     hasYesterdayData = state.yesterdayTotal > 0,
                     correctionTotal = state.todaySummary?.correctionTotal ?: 0,
-                    currentStreak = state.streak.currentStreak,
-                    longestStreak = state.streak.longestStreak
+                    isTodayGoalAchieved = state.isTodayDailyGoalAchieved,
+                    goalAchievementPulseToken = state.goalAchievementPulseToken,
+                    showDataUsage = state.settings.dataUsageTrackingEnabled,
+                    todayDataBytes = state.todayDataBytes,
+                    isDataUsageOsMeasured = state.isDataUsageOsMeasured
+                )
+            }
+
+            // Separate Streak Count Widgets (Daily Goal Achievement & Detox)
+            item {
+                SeparateStreakWidgetsRow(
+                    goalCurrentStreak = state.streak.currentStreak,
+                    goalLongestStreak = state.streak.longestStreak,
+                    isTodayGoalAchieved = state.isTodayDailyGoalAchieved,
+                    canClaimTodayGoal = todayTotal <= goal && !state.isTodayDailyGoalAchieved,
+                    isOverDailyGoal = todayTotal > goal,
+                    goalAchievementPulseToken = state.goalAchievementPulseToken,
+                    detoxCurrentStreak = state.streak.detoxCurrentStreak,
+                    detoxLongestStreak = state.streak.detoxLongestStreak,
+                    todayCompletedDetoxMinutes = state.todayCompletedDetoxMinutes,
+                    dailyDetoxGoalMinutes = state.settings.dailyDetoxGoalMinutes,
+                    isTodayDetoxCompleted = state.isTodayDetoxCompleted,
+                    onClaimDailyGoal = onClaimDailyGoal,
+                    onOpenGoalStreak = onOpenAchievements,
+                    onOpenDetoxStreak = onOpenDetoxTab
                 )
             }
 
@@ -310,6 +355,89 @@ fun DashboardScreen(
                             checked = state.settings.overlayEnabled && state.overlayServiceRunning,
                             onCheckedChange = onToggleOverlay,
                             modifier = Modifier.testTag("dashboard_overlay_switch")
+                        )
+                    }
+                }
+            }
+
+            // Optional Internet Data Meter Quick Toggle
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(AccentPurple.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.DataUsage,
+                                    contentDescription = "Internet data meter",
+                                    tint = AccentPurple,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Internet Data Meter",
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        shape = RoundedCornerShape(999.dp)
+                                    ) {
+                                        Text(
+                                            text = "Optional",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = if (state.settings.dataUsageTrackingEnabled) {
+                                        val sourceTag = if (state.isDataUsageOsMeasured) {
+                                            "OS Measured"
+                                        } else {
+                                            "${state.settings.videoQualityPreset.label} Est."
+                                        }
+                                        "${DataUsageFormatter.format(state.todayDataBytes)} used today • $sourceTag"
+                                    } else {
+                                        "Measure internet consumed by Reels & Shorts alongside counts"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (state.settings.dataUsageTrackingEnabled) {
+                                        AccentPurple
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        androidx.compose.material3.Switch(
+                            checked = state.settings.dataUsageTrackingEnabled,
+                            onCheckedChange = onToggleDataUsageTracking,
+                            modifier = Modifier.testTag("dashboard_data_usage_switch")
                         )
                     }
                 }
@@ -360,6 +488,8 @@ fun DashboardScreen(
                         count = igCount,
                         limit = state.goal.instagramGoal,
                         accent = InstagramAccent,
+                        showDataUsage = state.settings.dataUsageTrackingEnabled,
+                        dataBytes = state.todayInstagramDataBytes,
                         modifier = Modifier.weight(1f)
                     )
                     PlatformMetricCard(
@@ -367,6 +497,8 @@ fun DashboardScreen(
                         count = ytCount,
                         limit = state.goal.youtubeGoal,
                         accent = YouTubeAccent,
+                        showDataUsage = state.settings.dataUsageTrackingEnabled,
+                        dataBytes = state.todayYoutubeDataBytes,
                         modifier = Modifier.weight(1f)
                     )
                     PlatformMetricCard(
@@ -374,6 +506,8 @@ fun DashboardScreen(
                         count = fbCount,
                         limit = state.goal.facebookGoal,
                         accent = FacebookAccent,
+                        showDataUsage = state.settings.dataUsageTrackingEnabled,
+                        dataBytes = state.todayFacebookDataBytes,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -464,7 +598,11 @@ fun DashboardScreen(
                 }
             } else {
                 items(state.recentSessions.take(6), key = { it.id }) { session ->
-                    SessionRowCard(session = session)
+                    SessionRowCard(
+                        session = session,
+                        showDataUsage = state.settings.dataUsageTrackingEnabled,
+                        qualityPreset = state.settings.videoQualityPreset
+                    )
                 }
             }
 
@@ -482,13 +620,40 @@ private fun HeroCounterCard(
     deltaYesterday: Int,
     hasYesterdayData: Boolean,
     correctionTotal: Int,
-    currentStreak: Int,
-    longestStreak: Int
+    isTodayGoalAchieved: Boolean,
+    goalAchievementPulseToken: Long,
+    showDataUsage: Boolean,
+    todayDataBytes: Long,
+    isDataUsageOsMeasured: Boolean
 ) {
-    val arcColor = when {
-        todayTotal >= goal -> RestrictedCoral
+    val targetArcColor = when {
+        todayTotal > goal -> RestrictedCoral
+        isTodayGoalAchieved -> CalmGreen
         progress >= 0.8f -> WarningAmber
         else -> MeterAccentBlue
+    }
+    val arcColor by animateColorAsState(
+        targetValue = targetArcColor,
+        animationSpec = tween(durationMillis = 420),
+        label = "hero_arc_color"
+    )
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioLowBouncy,
+            stiffness = Spring.StiffnessLow
+        ),
+        label = "hero_arc_progress"
+    )
+    val goalPulseRing = remember { Animatable(0f) }
+    LaunchedEffect(isTodayGoalAchieved, goalAchievementPulseToken) {
+        if (isTodayGoalAchieved) {
+            goalPulseRing.snapTo(0f)
+            goalPulseRing.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+            )
+        }
     }
     val trackColor = MaterialTheme.colorScheme.outlineVariant
 
@@ -514,6 +679,17 @@ private fun HeroCounterCard(
                     val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
                     val arcSize = Size(diameter, diameter)
 
+                    // Subtle expanding celebration ripple ring when goal is achieved (flat solid stroke)
+                    if (isTodayGoalAchieved && goalPulseRing.value in 0.01f..0.99f) {
+                        val pulseRadius = (diameter / 2f) * (0.92f + goalPulseRing.value * 0.16f)
+                        drawCircle(
+                            color = CalmGreen.copy(alpha = (1f - goalPulseRing.value) * 0.5f),
+                            radius = pulseRadius,
+                            center = Offset(size.width / 2f, size.height / 2f),
+                            style = Stroke(width = 3.dp.toPx())
+                        )
+                    }
+
                     drawArc(
                         color = trackColor,
                         startAngle = 140f,
@@ -526,7 +702,7 @@ private fun HeroCounterCard(
                     drawArc(
                         color = arcColor,
                         startAngle = 140f,
-                        sweepAngle = 260f * progress,
+                        sweepAngle = 260f * animatedProgress,
                         useCenter = false,
                         topLeft = topLeft,
                         size = arcSize,
@@ -553,6 +729,77 @@ private fun HeroCounterCard(
                             color = MeterAccentBlue
                         )
                     }
+                    if (showDataUsage) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.testTag("dashboard_hero_data_usage")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.DataUsage,
+                                contentDescription = "Internet consumed today",
+                                tint = AccentPurple,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = DataUsageFormatter.format(todayDataBytes),
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = AccentPurple
+                            )
+                        }
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showDataUsage,
+                enter = fadeIn(tween(220)) + expandVertically(),
+                exit = fadeOut(tween(180)) + shrinkVertically()
+            ) {
+                Surface(
+                    color = AccentPurple.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(999.dp),
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .testTag("dashboard_hero_data_pill")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.DataUsage,
+                            contentDescription = "Internet data consumed",
+                            tint = AccentPurple,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Internet Used: ${DataUsageFormatter.format(todayDataBytes)} • ${if (isDataUsageOsMeasured) "Measured" else "Est."}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = AccentPurple
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isTodayGoalAchieved,
+                enter = fadeIn(tween(260)) + expandVertically(
+                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy)
+                ),
+                exit = fadeOut(tween(180)) + shrinkVertically()
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    GoalAchievedAnimationBadge(
+                        label = "Daily Goal Achieved",
+                        pulseToken = goalAchievementPulseToken,
+                        modifier = Modifier.testTag("dashboard_goal_achieved_badge")
+                    )
                 }
             }
 
@@ -570,9 +817,17 @@ private fun HeroCounterCard(
                 )
                 StatMiniPill(
                     icon = Icons.Filled.LocalFireDepartment,
-                    iconTint = WarningAmber,
-                    label = "Streak",
-                    value = "${currentStreak}d (best ${longestStreak}d)"
+                    iconTint = when {
+                        todayTotal > goal -> RestrictedCoral
+                        isTodayGoalAchieved -> CalmGreen
+                        else -> WarningAmber
+                    },
+                    label = "Goal Status",
+                    value = when {
+                        todayTotal > goal -> "Over Limit"
+                        isTodayGoalAchieved -> "Achieved"
+                        else -> "On Track"
+                    }
                 )
                 StatMiniPill(
                     icon = Icons.Filled.Flag,
@@ -617,6 +872,8 @@ private fun PlatformMetricCard(
     count: Int,
     limit: Int,
     accent: Color,
+    showDataUsage: Boolean,
+    dataBytes: Long,
     modifier: Modifier = Modifier
 ) {
     val ratio = if (limit > 0) (count.toFloat() / limit.toFloat()).coerceIn(0f, 1f) else 0f
@@ -658,6 +915,15 @@ private fun PlatformMetricCard(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (showDataUsage) {
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = DataUsageFormatter.format(dataBytes),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AccentPurple
+                )
+            }
         }
     }
 }
@@ -711,13 +977,25 @@ private fun QuickActionTile(
 }
 
 @Composable
-private fun SessionRowCard(session: SessionEntity) {
+private fun SessionRowCard(
+    session: SessionEntity,
+    showDataUsage: Boolean,
+    qualityPreset: VideoQualityPreset
+) {
     val platform = runCatching { ShortVideoPlatform.valueOf(session.platform) }.getOrNull()
     val accent = when (platform) {
         ShortVideoPlatform.INSTAGRAM -> InstagramAccent
         ShortVideoPlatform.YOUTUBE -> YouTubeAccent
         ShortVideoPlatform.FACEBOOK -> FacebookAccent
         null -> MeterAccentBlue
+    }
+    val sessionBytes = if (session.dataBytes > 0L) {
+        session.dataBytes
+    } else if (platform != null) {
+        session.videoCount.coerceAtLeast(0) *
+            ShortVideoDataUsageCalculator.estimateBytesPerVideo(platform, qualityPreset)
+    } else {
+        0L
     }
 
     Card(
@@ -752,11 +1030,21 @@ private fun SessionRowCard(session: SessionEntity) {
                     )
                 }
             }
-            Text(
-                text = "${session.videoCount} videos",
-                style = MaterialTheme.typography.labelLarge,
-                color = accent
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = "${session.videoCount} videos",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent
+                )
+                if (showDataUsage) {
+                    Text(
+                        text = DataUsageFormatter.format(sessionBytes),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = AccentPurple
+                    )
+                }
+            }
         }
     }
 }

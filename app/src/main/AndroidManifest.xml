@@ -5,10 +5,11 @@
     <!-- Floating counter and feed-only blocker overlay (requested contextually) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Foreground app awareness for statistics and tracking status -->
+    <!-- Foreground app awareness and NetworkStatsManager app data telemetry (optional) -->
     <uses-permission
         android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <!-- Android 13+ runtime notification permission for limit warnings and detox timer -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />

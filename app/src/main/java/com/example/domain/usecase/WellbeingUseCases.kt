@@ -91,16 +91,38 @@ class EvaluateStreakUseCase(
     private val clock: ClockProvider = SystemClockProvider
 ) {
     /**
-     * Pure domain calculation of current and longest goal-meeting streaks.
-     * Handles midnight transitions and calendar gaps reliably.
+     * Pure domain calculation of separate Daily Goal achievement streaks and Detox streaks.
+     * Handles midnight transitions, calendar gaps, and multiple sessions per day reliably.
      */
-    fun calculate(summaries: List<DailySummaryEntity>, todayKey: String = DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone())): StreakRecordEntity {
-        if (summaries.isEmpty()) return StreakRecordEntity()
+    fun calculate(
+        summaries: List<DailySummaryEntity>,
+        todayKey: String = DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone()),
+        detoxSessions: List<DetoxSessionEntity> = emptyList()
+    ): StreakRecordEntity {
+        val goalStreak = calculateGoalStreak(summaries, todayKey)
+        val detoxStreak = calculateDetoxStreak(detoxSessions, todayKey)
+
+        return StreakRecordEntity(
+            id = 1,
+            currentStreak = goalStreak.current,
+            longestStreak = goalStreak.longest,
+            lastSuccessfulDate = goalStreak.lastDate,
+            detoxCurrentStreak = detoxStreak.current,
+            detoxLongestStreak = detoxStreak.longest,
+            lastDetoxCompletedDate = detoxStreak.lastDate
+        )
+    }
+
+    private fun calculateGoalStreak(
+        summaries: List<DailySummaryEntity>,
+        todayKey: String
+    ): StreakCalcResult {
+        if (summaries.isEmpty()) return StreakCalcResult()
 
         val sorted = summaries
             .filter { it.totalVideos > 0 || it.correctionTotal != 0 || it.date == todayKey }
             .sortedBy { it.date }
-        if (sorted.isEmpty()) return StreakRecordEntity()
+        if (sorted.isEmpty()) return StreakCalcResult()
 
         var longest = 0
         var running = 0
@@ -124,7 +146,6 @@ class EvaluateStreakUseCase(
             }
         }
 
-        // Current streak remains active if last successful date is today or yesterday
         val current = if (lastSuccessDate.isNotEmpty()) {
             val daysSinceLast = DateTimeUtils.daysBetween(lastSuccessDate, todayKey, clock.timeZone())
             if (daysSinceLast in 0..1) running else 0
@@ -132,13 +153,58 @@ class EvaluateStreakUseCase(
             0
         }
 
-        return StreakRecordEntity(
-            id = 1,
-            currentStreak = current,
-            longestStreak = longest,
-            lastSuccessfulDate = lastSuccessDate
-        )
+        return StreakCalcResult(current = current, longest = longest, lastDate = lastSuccessDate)
     }
+
+    private fun calculateDetoxStreak(
+        detoxSessions: List<DetoxSessionEntity>,
+        todayKey: String
+    ): StreakCalcResult {
+        val completedDays = detoxSessions
+            .asSequence()
+            .filter { it.completed }
+            .map { session ->
+                val ts = if (session.endTime > 0L) session.endTime else session.startTime
+                DateTimeUtils.dayKey(ts, clock.timeZone())
+            }
+            .distinct()
+            .sorted()
+            .toList()
+
+        if (completedDays.isEmpty()) return StreakCalcResult()
+
+        var longest = 0
+        var running = 0
+        var prevDate: String? = null
+        var lastDate = ""
+
+        for (dayKey in completedDays) {
+            val gap = if (prevDate != null) {
+                DateTimeUtils.daysBetween(prevDate, dayKey, clock.timeZone())
+            } else {
+                1
+            }
+            running = if (prevDate != null && gap == 1) running + 1 else 1
+            if (running > longest) longest = running
+            prevDate = dayKey
+            lastDate = dayKey
+        }
+
+        val current = if (lastDate.isNotEmpty()) {
+            val daysSinceLast = DateTimeUtils.daysBetween(lastDate, todayKey, clock.timeZone())
+            if (daysSinceLast in 0..1) running else 0
+        } else {
+            0
+        }
+
+        return StreakCalcResult(current = current, longest = longest, lastDate = lastDate)
+    }
+
+    private data class StreakCalcResult(
+        val current: Int = 0,
+        val longest: Int = 0,
+        val lastDate: String = ""
+    )
 }
 
 class EvaluateAchievementUseCase(

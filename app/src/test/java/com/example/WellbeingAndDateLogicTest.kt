@@ -65,6 +65,60 @@ class WellbeingAndDateLogicTest {
         assertEquals(2, streak.currentStreak)
         assertEquals(3, streak.longestStreak)
         assertEquals("2026-11-28", streak.lastSuccessfulDate)
+        assertEquals(0, streak.detoxCurrentStreak)
+        assertEquals(0, streak.detoxLongestStreak)
+    }
+
+    @Test
+    fun `detox streak calculates independently from daily goal streak across consecutive days`() {
+        val utc = TimeZone.getTimeZone("UTC")
+        val clock = FixedClock(DateTimeUtils.startOfDayMillis("2026-11-29", utc) + 3600_000L, utc)
+        val evaluator = EvaluateStreakUseCase(clock)
+
+        fun completedDetoxOn(dayKey: String, hourOffset: Long = 2L): DetoxSessionEntity {
+            val start = DateTimeUtils.startOfDayMillis(dayKey, utc) + hourOffset * 3600_000L
+            return DetoxSessionEntity(
+                mode = DetoxMode.QUICK.name,
+                startTime = start,
+                endTime = start + 15 * 60_000L,
+                plannedDurationMillis = 15 * 60_000L,
+                actualDurationMillis = 15 * 60_000L,
+                appsRestricted = "INSTAGRAM,YOUTUBE",
+                completed = true,
+                isActive = false
+            )
+        }
+
+        // Daily goal failed on Nov 29, while Detox sessions completed on Nov 27, Nov 28 (2 sessions), and Nov 29
+        val summaries = listOf(
+            DailySummaryEntity(date = "2026-11-28", totalVideos = 50, goal = 100, goalAchieved = true),
+            DailySummaryEntity(date = "2026-11-29", totalVideos = 150, goal = 100, goalAchieved = false)
+        )
+        val detoxSessions = listOf(
+            completedDetoxOn("2026-11-23"),
+            completedDetoxOn("2026-11-24"),
+            completedDetoxOn("2026-11-27"),
+            completedDetoxOn("2026-11-28", hourOffset = 1L),
+            completedDetoxOn("2026-11-28", hourOffset = 5L), // duplicate same day should count once
+            completedDetoxOn("2026-11-29"),
+            // Incomplete session should not count
+            DetoxSessionEntity(
+                mode = DetoxMode.QUICK.name,
+                startTime = DateTimeUtils.startOfDayMillis("2026-11-25", utc),
+                endTime = DateTimeUtils.startOfDayMillis("2026-11-25", utc) + 60_000L,
+                plannedDurationMillis = 15 * 60_000L,
+                appsRestricted = "INSTAGRAM",
+                completed = false,
+                isActive = false
+            )
+        )
+
+        val streak = evaluator.calculate(summaries, todayKey = "2026-11-29", detoxSessions = detoxSessions)
+        assertEquals(0, streak.currentStreak)
+        assertEquals(1, streak.longestStreak)
+        assertEquals(3, streak.detoxCurrentStreak)
+        assertEquals(3, streak.detoxLongestStreak)
+        assertEquals("2026-11-29", streak.lastDetoxCompletedDate)
     }
 
     @Test

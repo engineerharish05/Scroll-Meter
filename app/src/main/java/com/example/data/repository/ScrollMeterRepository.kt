@@ -177,9 +177,12 @@ class ScrollMeterRepository(
         confidence: ConfidenceLevel,
         detectionMethod: DetectionMethod,
         deduplicationKey: String,
-        eventType: String
+        eventType: String,
+        dataBytes: Long = 0L,
+        dataMeasuredByOs: Boolean = false
     ): DailySummaryEntity {
         val dayKey = DateTimeUtils.dayKey(timestampMillis, clock.timeZone())
+        val safeBytes = dataBytes.coerceAtLeast(0L)
         val event = VideoEventEntity(
             appPackage = appPackage,
             platform = platform.name,
@@ -191,11 +194,13 @@ class ScrollMeterRepository(
             deduplicationKey = deduplicationKey,
             eventType = eventType,
             isManualCorrection = false,
-            correctionValue = 1
+            correctionValue = 1,
+            dataBytes = safeBytes,
+            dataMeasuredByOs = dataMeasuredByOs
         )
         videoEventDao.insert(event)
         incrementHourlyBucket(dayKey, timestampMillis, platform)
-        updateOrCreateSession(appPackage, platform, feedType, dayKey, timestampMillis)
+        updateOrCreateSession(appPackage, platform, feedType, dayKey, timestampMillis, safeBytes)
         return recalculateDailySummary(dayKey)
     }
 
@@ -248,7 +253,8 @@ class ScrollMeterRepository(
         platform: ShortVideoPlatform,
         feedType: FeedType,
         dayKey: String,
-        timestampMillis: Long
+        timestampMillis: Long,
+        dataBytes: Long = 0L
     ) {
         val latest = sessionDao.getLatestSessionForPlatform(platform.name, dayKey)
         if (latest != null && (timestampMillis - latest.endTime) in 0..SESSION_MERGE_WINDOW_MILLIS) {
@@ -259,7 +265,8 @@ class ScrollMeterRepository(
                 latest.copy(
                     endTime = newEnd,
                     durationSeconds = elapsedSec,
-                    videoCount = latest.videoCount + 1
+                    videoCount = latest.videoCount + 1,
+                    dataBytes = (latest.dataBytes + dataBytes).coerceAtLeast(0L)
                 )
             )
         } else {
@@ -272,7 +279,8 @@ class ScrollMeterRepository(
                     startTime = timestampMillis,
                     endTime = timestampMillis,
                     durationSeconds = ESTIMATED_SECONDS_PER_SHORT_VIDEO,
-                    videoCount = 1
+                    videoCount = 1,
+                    dataBytes = dataBytes.coerceAtLeast(0L)
                 )
             )
         }
@@ -287,16 +295,33 @@ class ScrollMeterRepository(
         var yt = 0
         var fb = 0
         var correctionTotal = 0
+        var igDataBytes = 0L
+        var ytDataBytes = 0L
+        var fbDataBytes = 0L
+        var hasOsMeasured = false
 
         for (event in events) {
             val delta = if (event.isManualCorrection) event.correctionValue else 1
             if (event.isManualCorrection) {
                 correctionTotal += delta
             }
+            if (event.dataMeasuredByOs) {
+                hasOsMeasured = true
+            }
+            val evBytes = event.dataBytes.coerceAtLeast(0L)
             when (event.platform) {
-                ShortVideoPlatform.INSTAGRAM.name -> ig += delta
-                ShortVideoPlatform.YOUTUBE.name -> yt += delta
-                ShortVideoPlatform.FACEBOOK.name -> fb += delta
+                ShortVideoPlatform.INSTAGRAM.name -> {
+                    ig += delta
+                    igDataBytes += evBytes
+                }
+                ShortVideoPlatform.YOUTUBE.name -> {
+                    yt += delta
+                    ytDataBytes += evBytes
+                }
+                ShortVideoPlatform.FACEBOOK.name -> {
+                    fb += delta
+                    fbDataBytes += evBytes
+                }
             }
         }
 
@@ -305,6 +330,7 @@ class ScrollMeterRepository(
         fb = fb.coerceAtLeast(0)
         val total = (ig + yt + fb).coerceAtLeast(0)
         val estimatedDuration = total * ESTIMATED_SECONDS_PER_SHORT_VIDEO
+        val totalDataBytes = (igDataBytes + ytDataBytes + fbDataBytes).coerceAtLeast(0L)
 
         val summary = DailySummaryEntity(
             date = dayKey,
@@ -315,7 +341,12 @@ class ScrollMeterRepository(
             estimatedDurationSeconds = estimatedDuration,
             goal = effectiveGoal,
             goalAchieved = total <= effectiveGoal,
-            correctionTotal = correctionTotal
+            correctionTotal = correctionTotal,
+            totalDataBytes = totalDataBytes,
+            instagramDataBytes = igDataBytes,
+            youtubeDataBytes = ytDataBytes,
+            facebookDataBytes = fbDataBytes,
+            hasOsMeasuredData = hasOsMeasured
         )
         dailySummaryDao.upsert(summary)
 
@@ -369,6 +400,17 @@ class ScrollMeterRepository(
 
     suspend fun getCompletedDetoxCount(): Int =
         detoxSessionDao.getCompletedCount()
+
+    suspend fun getCompletedDetoxSessions(): List<DetoxSessionEntity> =
+        detoxSessionDao.getCompletedSessions()
+
+    /**
+     * Persists today's daily summary snapshot (including 0-video mindful days)
+     * so daily goal achievement streaks can be verified and recorded locally.
+     */
+    suspend fun recordDailyGoalCheckIn(
+        dayKey: String = DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone())
+    ): DailySummaryEntity = recalculateDailySummary(dayKey)
 
     suspend fun saveStreak(record: StreakRecordEntity) =
         streakRecordDao.upsert(record)
@@ -444,6 +486,10 @@ class ScrollMeterRepository(
                     put("goal", s.goal)
                     put("goalAchieved", s.goalAchieved)
                     put("correctionTotal", s.correctionTotal)
+                    put("totalDataBytes", s.totalDataBytes)
+                    put("instagramDataBytes", s.instagramDataBytes)
+                    put("youtubeDataBytes", s.youtubeDataBytes)
+                    put("facebookDataBytes", s.facebookDataBytes)
                 }
             )
         }
@@ -460,6 +506,7 @@ class ScrollMeterRepository(
                     put("endTime", s.endTime)
                     put("durationSeconds", s.durationSeconds)
                     put("videoCount", s.videoCount)
+                    put("dataBytes", s.dataBytes)
                 }
             )
         }

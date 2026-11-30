@@ -192,6 +192,16 @@ enum class ThemePreference(val label: String) {
     DARK("Dark")
 }
 
+enum class VideoQualityPreset(
+    val label: String,
+    val subtitle: String,
+    val avgMbPerClip: Float
+) {
+    DATA_SAVER("Data Saver", "~1.8 MB / video", 1.8f),
+    STANDARD("Standard", "~3.4 MB / video", 3.4f),
+    HIGH_HD("High / HD", "~5.8 MB / video", 5.8f)
+}
+
 enum class AchievementType(
     val title: String,
     val description: String,
@@ -257,7 +267,9 @@ data class AppSettings(
     val foregroundSnoozeUntilMillis: Long = 0L,
     val dailyDetoxGoalMinutes: Int = 60,
     val displayName: String = "",
-    val hideExactBreakdownOnShare: Boolean = false
+    val hideExactBreakdownOnShare: Boolean = false,
+    val dataUsageTrackingEnabled: Boolean = false,
+    val videoQualityPreset: VideoQualityPreset = VideoQualityPreset.STANDARD
 )
 
 /**

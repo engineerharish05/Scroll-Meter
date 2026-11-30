@@ -34,6 +34,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.database.entity.DailySummaryEntity
+import com.example.domain.model.ShortVideoPlatform
+import com.example.tracking.network.DataUsageFormatter
+import com.example.tracking.network.ShortVideoDataUsageCalculator
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
@@ -76,6 +79,24 @@ fun StatisticsScreen(
     } else {
         0
     }
+
+    val showDataUsage = state.settings.dataUsageTrackingEnabled
+    val qualityPreset = state.settings.videoQualityPreset
+    val totalDataBytes = activeSummaries.sumOf {
+        ShortVideoDataUsageCalculator.resolveSummaryTotalBytes(it, qualityPreset)
+    }
+    val igDataBytes = activeSummaries.sumOf {
+        ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(it, ShortVideoPlatform.INSTAGRAM, qualityPreset)
+    }
+    val ytDataBytes = activeSummaries.sumOf {
+        ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(it, ShortVideoPlatform.YOUTUBE, qualityPreset)
+    }
+    val fbDataBytes = activeSummaries.sumOf {
+        ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(it, ShortVideoPlatform.FACEBOOK, qualityPreset)
+    }
+    val avgDataPerDay = if (trackedDays > 0) totalDataBytes / trackedDays else 0L
+    val avgDataPerVideo = if (totalVideos > 0) totalDataBytes / totalVideos else 0L
+    val hasOsMeasuredData = activeSummaries.any { it.hasOsMeasuredData }
 
     val avgVideosPerSession = if (state.recentSessions.isNotEmpty()) {
         state.recentSessions.sumOf { it.videoCount } / state.recentSessions.size
@@ -208,6 +229,30 @@ fun StatisticsScreen(
                             Modifier.weight(1f)
                         )
                     }
+                    if (showDataUsage) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("stats_data_usage_kpi_row"),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            KpiCard(
+                                title = "Internet Used",
+                                value = DataUsageFormatter.format(totalDataBytes),
+                                subtitle = "Avg ${DataUsageFormatter.format(avgDataPerDay)}/day",
+                                accentColor = AccentPurple,
+                                modifier = Modifier.weight(1f)
+                            )
+                            KpiCard(
+                                title = "Per Video Avg",
+                                value = DataUsageFormatter.format(avgDataPerVideo),
+                                subtitle = if (hasOsMeasuredData) "OS NetworkStats" else "${qualityPreset.label} Est.",
+                                accentColor = MeterAccentBlue,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
                 }
 
                 // Daily Consumption Bar Chart (real Room DailySummary data)
@@ -222,11 +267,32 @@ fun StatisticsScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Per-Platform Breakdown", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = if (showDataUsage) "Per-Platform Videos & Data" else "Per-Platform Breakdown",
+                                style = MaterialTheme.typography.titleMedium
+                            )
                             val denom = totalVideos.coerceAtLeast(1).toFloat()
-                            PlatformShareRow("Instagram Reels", igTotal, igTotal / denom, InstagramAccent)
-                            PlatformShareRow("YouTube Shorts", ytTotal, ytTotal / denom, YouTubeAccent)
-                            PlatformShareRow("Facebook Reels", fbTotal, fbTotal / denom, FacebookAccent)
+                            PlatformShareRow(
+                                label = "Instagram Reels",
+                                count = igTotal,
+                                fraction = igTotal / denom,
+                                color = InstagramAccent,
+                                dataLabel = if (showDataUsage) DataUsageFormatter.format(igDataBytes) else null
+                            )
+                            PlatformShareRow(
+                                label = "YouTube Shorts",
+                                count = ytTotal,
+                                fraction = ytTotal / denom,
+                                color = YouTubeAccent,
+                                dataLabel = if (showDataUsage) DataUsageFormatter.format(ytDataBytes) else null
+                            )
+                            PlatformShareRow(
+                                label = "Facebook Reels",
+                                count = fbTotal,
+                                fraction = fbTotal / denom,
+                                color = FacebookAccent,
+                                dataLabel = if (showDataUsage) DataUsageFormatter.format(fbDataBytes) else null
+                            )
                         }
                     }
                 }
@@ -341,7 +407,8 @@ private fun PlatformShareRow(
     label: String,
     count: Int,
     fraction: Float,
-    color: androidx.compose.ui.graphics.Color
+    color: androidx.compose.ui.graphics.Color,
+    dataLabel: String? = null
 ) {
     Column {
         Row(
@@ -350,7 +417,11 @@ private fun PlatformShareRow(
         ) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             Text(
-                "$count (${(fraction * 100).toInt()}%)",
+                text = if (dataLabel != null) {
+                    "$count • $dataLabel (${(fraction * 100).toInt()}%)"
+                } else {
+                    "$count (${(fraction * 100).toInt()}%)"
+                },
                 style = MaterialTheme.typography.labelLarge
             )
         }

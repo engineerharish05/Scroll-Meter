@@ -24,7 +24,9 @@ data class VideoEventEntity(
     val deduplicationKey: String,
     val eventType: String,
     val isManualCorrection: Boolean = false,
-    val correctionValue: Int = 1
+    val correctionValue: Int = 1,
+    val dataBytes: Long = 0L,
+    val dataMeasuredByOs: Boolean = false
 )
 
 @Entity(
@@ -40,7 +42,8 @@ data class SessionEntity(
     val startTime: Long,
     val endTime: Long,
     val durationSeconds: Long,
-    val videoCount: Int
+    val videoCount: Int,
+    val dataBytes: Long = 0L
 )
 
 @Entity(tableName = "daily_summaries")
@@ -53,7 +56,12 @@ data class DailySummaryEntity(
     val estimatedDurationSeconds: Long = 0L,
     val goal: Int = 100,
     val goalAchieved: Boolean = true,
-    val correctionTotal: Int = 0
+    val correctionTotal: Int = 0,
+    val totalDataBytes: Long = 0L,
+    val instagramDataBytes: Long = 0L,
+    val youtubeDataBytes: Long = 0L,
+    val facebookDataBytes: Long = 0L,
+    val hasOsMeasuredData: Boolean = false
 )
 
 @Entity(tableName = "goals")
@@ -89,7 +97,10 @@ data class StreakRecordEntity(
     @PrimaryKey val id: Int = 1,
     val currentStreak: Int = 0,
     val longestStreak: Int = 0,
-    val lastSuccessfulDate: String = ""
+    val lastSuccessfulDate: String = "",
+    val detoxCurrentStreak: Int = 0,
+    val detoxLongestStreak: Int = 0,
+    val lastDetoxCompletedDate: String = ""
 )
 
 @Entity(tableName = "block_rules")

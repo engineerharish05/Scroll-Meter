@@ -38,6 +38,7 @@ import com.example.domain.model.SocialMediaApp
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.WarningAmber
 import com.example.ui.viewmodel.ScrollMeterUiState
+import com.example.ui.viewmodel.StreakCelebrationType
 import com.example.utils.DateTimeUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +49,7 @@ fun DiagnosticsLabScreen(
     onSimulateTransition: (ShortVideoPlatform) -> Unit,
     onSimulateExclusion: (ShortVideoPlatform, String) -> Unit,
     onSimulateForegroundGuard: (SocialMediaApp) -> Unit,
+    onPreviewStreakCelebration: (StreakCelebrationType) -> Unit,
     onClearLogs: () -> Unit,
     onOpenPermissions: () -> Unit,
     onBack: () -> Unit
@@ -220,6 +222,24 @@ fun DiagnosticsLabScreen(
                                 .testTag("lab_sim_foreground_guard")
                         ) {
                             Text("Test Foreground Social Guard (TikTok Scroll Burst)")
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { onPreviewStreakCelebration(StreakCelebrationType.DAILY_GOAL) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("lab_preview_goal_streak")
+                            ) {
+                                Text("Goal Streak Anim", maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { onPreviewStreakCelebration(StreakCelebrationType.DETOX) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("lab_preview_detox_streak")
+                            ) {
+                                Text("Detox Streak Anim", maxLines = 1)
+                            }
                         }
                     }
                 }

@@ -66,7 +66,9 @@ class CountVideoConsumptionUseCase(
         confidence: ConfidenceLevel,
         detectionMethod: DetectionMethod,
         deduplicationKey: String,
-        eventType: String
+        eventType: String,
+        dataBytes: Long = 0L,
+        dataMeasuredByOs: Boolean = false
     ): DailySummaryEntity {
         return repository.recordVideoEvent(
             appPackage = appPackage,
@@ -76,7 +78,9 @@ class CountVideoConsumptionUseCase(
             confidence = confidence,
             detectionMethod = detectionMethod,
             deduplicationKey = deduplicationKey,
-            eventType = eventType
+            eventType = eventType,
+            dataBytes = dataBytes,
+            dataMeasuredByOs = dataMeasuredByOs
         )
     }
 }

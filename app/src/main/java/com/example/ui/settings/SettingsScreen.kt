@@ -1,5 +1,6 @@
 package com.example.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -51,6 +53,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.ThemePreference
+import com.example.domain.model.VideoQualityPreset
+import com.example.tracking.network.DataUsageFormatter
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.MeterAccentBlue
@@ -70,6 +74,8 @@ fun SettingsScreen(
     onResetOverlayPosition: () -> Unit,
     onToggleOverlayPlatform: (ShortVideoPlatform, Boolean) -> Unit,
     onUnhideOverlay: () -> Unit,
+    onToggleDataUsageTracking: (Boolean) -> Unit,
+    onVideoQualityPresetChange: (VideoQualityPreset) -> Unit,
     onThemeChange: (ThemePreference) -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenGoals: () -> Unit,
@@ -218,6 +224,95 @@ fun SettingsScreen(
                         if (state.settings.overlayTemporarilyHiddenUntil > System.currentTimeMillis()) {
                             OutlinedButton(onClick = onUnhideOverlay, modifier = Modifier.fillMaxWidth()) {
                                 Text("Show Temporarily Hidden Overlay Now")
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Optional Internet Data Meter Controls
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.DataUsage, contentDescription = null, tint = AccentPurple)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text("Internet Data Meter (Optional)", style = MaterialTheme.typography.titleMedium)
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Measure Reels & Shorts Data", style = MaterialTheme.typography.bodyLarge)
+                                Text(
+                                    text = if (state.settings.dataUsageTrackingEnabled) {
+                                        "Showing Wi-Fi & mobile data (${DataUsageFormatter.format(state.todayDataBytes)} today) alongside counts"
+                                    } else {
+                                        "Off by default • Show internet consumed alongside video counts"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (state.settings.dataUsageTrackingEnabled) {
+                                        AccentPurple
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Switch(
+                                checked = state.settings.dataUsageTrackingEnabled,
+                                onCheckedChange = onToggleDataUsageTracking,
+                                modifier = Modifier.testTag("settings_data_usage_switch")
+                            )
+                        }
+
+                        AnimatedVisibility(visible = state.settings.dataUsageTrackingEnabled) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = if (state.permissions.usageAccessGranted) {
+                                        "Live OS NetworkStats telemetry active (Wi-Fi + Mobile per app UID)."
+                                    } else {
+                                        "Using calibrated bitrate estimate. Grant Usage Access for direct OS NetworkStats byte telemetry."
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (state.permissions.usageAccessGranted) {
+                                        CalmGreen
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+
+                                if (!state.permissions.usageAccessGranted) {
+                                    OutlinedButton(
+                                        onClick = onOpenPermissions,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("settings_data_usage_grant_usage_btn")
+                                    ) {
+                                        Text("Grant Usage Access for Live OS Measurement")
+                                    }
+                                }
+
+                                Text(
+                                    text = "Fallback Bitrate Calibration (${state.settings.videoQualityPreset.subtitle})",
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    VideoQualityPreset.entries.forEach { preset ->
+                                        FilterChip(
+                                            selected = state.settings.videoQualityPreset == preset,
+                                            onClick = { onVideoQualityPresetChange(preset) },
+                                            label = { Text(preset.label) },
+                                            modifier = Modifier.testTag("settings_quality_chip_${preset.name.lowercase()}")
+                                        )
+                                    }
+                                }
                             }
                         }
                     }

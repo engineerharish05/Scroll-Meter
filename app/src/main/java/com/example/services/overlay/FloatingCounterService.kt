@@ -16,6 +16,7 @@ import com.example.domain.model.DetoxMode
 import com.example.domain.model.OverlayMode
 import com.example.domain.model.ShortVideoPlatform
 import com.example.services.notification.ScrollMeterNotificationManager
+import com.example.tracking.network.ShortVideoDataUsageCalculator
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -230,6 +231,11 @@ class FloatingCounterService : Service() {
             ) { live, today, goal, detox, settings ->
                 OverlaySourceData(
                     total = today?.totalVideos ?: live.todayTotal,
+                    todayDataBytes = if (today != null) {
+                        ShortVideoDataUsageCalculator.resolveSummaryTotalBytes(today, settings.videoQualityPreset)
+                    } else {
+                        live.todayDataBytes
+                    },
                     goal = goal.globalGoal,
                     isBlocked = live.blockDecision.shouldBlock || live.overlayMode == OverlayMode.BLOCKED,
                     foregroundPlatform = live.foregroundPlatform,
@@ -268,7 +274,9 @@ class FloatingCounterService : Service() {
                         expanded = data.settings.overlayExpandedMode,
                         foregroundPlatform = data.foregroundPlatform,
                         detoxRemainingMillis = detoxRemaining,
-                        opacity = data.settings.overlayOpacity
+                        opacity = data.settings.overlayOpacity,
+                        showDataUsage = data.settings.dataUsageTrackingEnabled,
+                        todayDataBytes = data.todayDataBytes
                     ),
                     visible = !isTemporarilyHidden && platformAllowed,
                     snapToEdge = data.settings.overlaySnapToEdge
@@ -306,6 +314,7 @@ class FloatingCounterService : Service() {
 
     private data class OverlaySourceData(
         val total: Int,
+        val todayDataBytes: Long,
         val goal: Int,
         val isBlocked: Boolean,
         val foregroundPlatform: ShortVideoPlatform?,

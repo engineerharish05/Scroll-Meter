@@ -15,6 +15,7 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.R
 import com.example.domain.model.OverlayMode
 import com.example.domain.model.ShortVideoPlatform
+import com.example.tracking.network.DataUsageFormatter
 import com.example.utils.DateTimeUtils
 
 data class FloatingCounterRenderState(
@@ -24,7 +25,9 @@ data class FloatingCounterRenderState(
     val expanded: Boolean = false,
     val foregroundPlatform: ShortVideoPlatform? = null,
     val detoxRemainingMillis: Long = 0L,
-    val opacity: Float = 0.92f
+    val opacity: Float = 0.92f,
+    val showDataUsage: Boolean = false,
+    val todayDataBytes: Long = 0L
 )
 
 /**
@@ -180,31 +183,43 @@ class FloatingCounterPillView(
         val showExpanded = state.expanded || state.mode == OverlayMode.BLOCKED || state.mode == OverlayMode.DETOX
         expandedSection.visibility = if (showExpanded) VISIBLE else GONE
 
+        val dataCompactSuffix = if (state.showDataUsage) {
+            " • ${DataUsageFormatter.formatCompact(state.todayDataBytes)}"
+        } else {
+            ""
+        }
+        val dataFullSuffix = if (state.showDataUsage) {
+            " • ${DataUsageFormatter.format(state.todayDataBytes)}"
+        } else {
+            ""
+        }
+
         when (state.mode) {
             OverlayMode.COMPACT -> {
-                primaryCountView.text = "${state.todayTotal}"
+                primaryCountView.text = "${state.todayTotal}$dataCompactSuffix"
             }
             OverlayMode.PROGRESS -> {
-                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}"
-                subtitleView.text = state.foregroundPlatform?.feedLabel ?: "Tap to collapse • Drag to move"
+                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}$dataCompactSuffix"
+                val baseSubtitle = state.foregroundPlatform?.feedLabel ?: "Tap to collapse • Drag to move"
+                subtitleView.text = "$baseSubtitle$dataFullSuffix"
                 detoxChip.visibility = VISIBLE
                 hideChip.visibility = VISIBLE
             }
             OverlayMode.WARNING -> {
-                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}"
-                subtitleView.text = "Daily limit nearly reached"
+                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}$dataCompactSuffix"
+                subtitleView.text = "Daily limit nearly reached$dataFullSuffix"
                 detoxChip.visibility = VISIBLE
                 hideChip.visibility = VISIBLE
             }
             OverlayMode.DETOX -> {
                 primaryCountView.text = DateTimeUtils.formatCountdown(state.detoxRemainingMillis)
-                subtitleView.text = "Detox active • Short feeds paused"
+                subtitleView.text = "Detox active$dataFullSuffix"
                 detoxChip.visibility = GONE
                 hideChip.visibility = VISIBLE
             }
             OverlayMode.BLOCKED -> {
-                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}"
-                subtitleView.text = "Short-video feed restricted"
+                primaryCountView.text = "${state.todayTotal} / ${state.dailyGoal}$dataCompactSuffix"
+                subtitleView.text = "Short-video feed restricted$dataFullSuffix"
                 detoxChip.visibility = GONE
                 hideChip.visibility = GONE
             }

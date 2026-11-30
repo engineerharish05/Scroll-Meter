@@ -38,9 +38,12 @@ import com.example.domain.model.ShareCardType
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
 import com.example.domain.model.ThemePreference
+import com.example.domain.model.VideoQualityPreset
 import com.example.domain.usecase.GenerateShareCardUseCase
 import com.example.services.blocker.BlockerOverlayManager
 import com.example.services.overlay.FloatingCounterService
+import com.example.tracking.network.DataUsageFormatter
+import com.example.tracking.network.ShortVideoDataUsageCalculator
 import com.example.utils.DateTimeUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -54,6 +57,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+
+enum class StreakCelebrationType(val title: String, val badgeLabel: String) {
+    DAILY_GOAL("Daily Goal Streak", "DAILY GOAL STREAK UPDATED"),
+    DETOX("Detox Streak", "DETOX STREAK UPDATED")
+}
+
+data class StreakCelebrationEvent(
+    val id: Long = System.currentTimeMillis(),
+    val type: StreakCelebrationType,
+    val previousStreak: Int,
+    val newStreak: Int,
+    val longestStreak: Int,
+    val isNewBest: Boolean,
+    val subtitle: String
+)
 
 data class ScrollMeterUiState(
     val isReady: Boolean = false,
@@ -71,12 +89,23 @@ data class ScrollMeterUiState(
     val activeDetox: DetoxSessionEntity? = null,
     val detoxRemainingMillis: Long = 0L,
     val detoxHistory: List<DetoxSessionEntity> = emptyList(),
+    val todayCompletedDetoxMinutes: Int = 0,
+    val isTodayDailyGoalAchieved: Boolean = false,
+    val isTodayDetoxCompleted: Boolean = false,
+    val isTodayDetoxGoalAchieved: Boolean = false,
+    val goalAchievementPulseToken: Long = 0L,
     val streak: StreakRecordEntity = StreakRecordEntity(),
+    val activeStreakCelebration: StreakCelebrationEvent? = null,
     val blockRules: List<BlockRuleEntity> = emptyList(),
     val unlockedAchievements: List<AchievementEntity> = emptyList(),
     val diagnostics: DiagnosticSnapshot = DiagnosticSnapshot(),
     val foregroundSocialState: ForegroundSocialAppState = ForegroundSocialAppState(),
     val overlayServiceRunning: Boolean = false,
+    val todayDataBytes: Long = 0L,
+    val todayInstagramDataBytes: Long = 0L,
+    val todayYoutubeDataBytes: Long = 0L,
+    val todayFacebookDataBytes: Long = 0L,
+    val isDataUsageOsMeasured: Boolean = false,
     val statusMessage: String? = null
 )
 
@@ -91,8 +120,13 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
     private val _detoxRemainingMillis = MutableStateFlow(0L)
     private val _overlayRunning = MutableStateFlow(FloatingCounterService.isRunning)
     private val _statusMessage = MutableStateFlow<String?>(null)
+    private val _goalAchievementPulseToken = MutableStateFlow(0L)
+    private val _activeStreakCelebration = MutableStateFlow<StreakCelebrationEvent?>(null)
 
     private var labSequenceCounter = 1
+    private var hasInitializedStreakObserver = false
+    private var lastObservedGoalStreak = 0
+    private var lastObservedDetoxStreak = 0
 
     private val primaryFlow = combine(
         repository.settingsFlow,
@@ -134,9 +168,11 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
     private val analyticsFlow = combine(
         repository.observeDailyScrollInteractions(30),
         repository.observeHourlyScrollBuckets(30),
-        container.foregroundMonitor.state
-    ) { interactions, buckets, foregroundState ->
-        AnalyticsAndForegroundData(interactions, buckets, foregroundState)
+        container.foregroundMonitor.state,
+        _goalAchievementPulseToken,
+        _activeStreakCelebration
+    ) { interactions, buckets, foregroundState, pulseToken, celebration ->
+        AnalyticsAndForegroundData(interactions, buckets, foregroundState, pulseToken, celebration)
     }
 
     val uiState: StateFlow<ScrollMeterUiState> = combine(
@@ -149,12 +185,48 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
         val yesterdayKey = DateTimeUtils.dayKeyOffset(todayKey, -1)
         val yesterdayTotal = primary.summaries.firstOrNull { it.date == yesterdayKey }?.totalVideos ?: 0
         val effectiveGoal = repository.computeEffectiveDailyGoal(secondary.goal, todayKey)
+        val todayCompletedDetoxMinutes = secondary.detoxHistory
+            .filter { session ->
+                session.completed &&
+                    DateTimeUtils.dayKey(
+                        if (session.endTime > 0L) session.endTime else session.startTime
+                    ) == todayKey
+            }
+            .sumOf { session ->
+                val dur = if (session.actualDurationMillis > 0L) session.actualDurationMillis else session.plannedDurationMillis
+                (dur / 60_000L).toInt().coerceAtLeast(1)
+            }
+        val todaySummary = primary.todaySummary
+        val isTodayDailyGoalAchieved =
+            (todaySummary != null && todaySummary.goalAchieved) ||
+                (secondary.streak.lastSuccessfulDate == todayKey && (todaySummary?.totalVideos ?: 0) <= effectiveGoal)
+        val isTodayDetoxCompleted =
+            secondary.streak.lastDetoxCompletedDate == todayKey || todayCompletedDetoxMinutes > 0
+        val isTodayDetoxGoalAchieved =
+            todayCompletedDetoxMinutes >= primary.settings.dailyDetoxGoalMinutes.coerceAtLeast(1)
+        val qualityPreset = primary.settings.videoQualityPreset
+        val todayDataBytes = ShortVideoDataUsageCalculator.resolveSummaryTotalBytes(todaySummary, qualityPreset)
+        val todayIgDataBytes = ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(
+            todaySummary,
+            ShortVideoPlatform.INSTAGRAM,
+            qualityPreset
+        )
+        val todayYtDataBytes = ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(
+            todaySummary,
+            ShortVideoPlatform.YOUTUBE,
+            qualityPreset
+        )
+        val todayFbDataBytes = ShortVideoDataUsageCalculator.resolveSummaryPlatformBytes(
+            todaySummary,
+            ShortVideoPlatform.FACEBOOK,
+            qualityPreset
+        )
 
         ScrollMeterUiState(
             isReady = true,
             settings = primary.settings,
             permissions = primary.permissions,
-            todaySummary = primary.todaySummary,
+            todaySummary = todaySummary,
             yesterdayTotal = yesterdayTotal,
             recentSummaries = primary.summaries,
             dailyScrollInteractions = analytics.interactions,
@@ -166,12 +238,23 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
             activeDetox = secondary.activeDetox,
             detoxRemainingMillis = tertiary.detoxRemainingMillis,
             detoxHistory = secondary.detoxHistory,
+            todayCompletedDetoxMinutes = todayCompletedDetoxMinutes,
+            isTodayDailyGoalAchieved = isTodayDailyGoalAchieved,
+            isTodayDetoxCompleted = isTodayDetoxCompleted,
+            isTodayDetoxGoalAchieved = isTodayDetoxGoalAchieved,
+            goalAchievementPulseToken = analytics.goalAchievementPulseToken,
             streak = secondary.streak,
+            activeStreakCelebration = analytics.activeStreakCelebration,
             blockRules = secondary.blockRules,
             unlockedAchievements = tertiary.achievements,
             diagnostics = tertiary.diagnostics,
             foregroundSocialState = analytics.foregroundState,
             overlayServiceRunning = tertiary.overlayRunning,
+            todayDataBytes = todayDataBytes,
+            todayInstagramDataBytes = todayIgDataBytes,
+            todayYoutubeDataBytes = todayYtDataBytes,
+            todayFacebookDataBytes = todayFbDataBytes,
+            isDataUsageOsMeasured = todaySummary?.hasOsMeasuredData == true,
             statusMessage = tertiary.statusMessage
         )
     }.stateIn(
@@ -182,6 +265,49 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
 
     init {
         startDetoxCountdownTicker()
+        observeStreakUpdatesForCelebration()
+    }
+
+    private fun observeStreakUpdatesForCelebration() {
+        viewModelScope.launch {
+            repository.observeStreak().collect { streak ->
+                if (!hasInitializedStreakObserver) {
+                    hasInitializedStreakObserver = true
+                    lastObservedGoalStreak = streak.currentStreak
+                    lastObservedDetoxStreak = streak.detoxCurrentStreak
+                    return@collect
+                }
+                val prevDetox = lastObservedDetoxStreak
+                val prevGoal = lastObservedGoalStreak
+                lastObservedDetoxStreak = streak.detoxCurrentStreak
+                lastObservedGoalStreak = streak.currentStreak
+
+                when {
+                    streak.detoxCurrentStreak > prevDetox -> {
+                        _goalAchievementPulseToken.value += 1L
+                        _activeStreakCelebration.value = StreakCelebrationEvent(
+                            type = StreakCelebrationType.DETOX,
+                            previousStreak = prevDetox,
+                            newStreak = streak.detoxCurrentStreak,
+                            longestStreak = streak.detoxLongestStreak,
+                            isNewBest = streak.detoxCurrentStreak >= streak.detoxLongestStreak && streak.detoxCurrentStreak > 0,
+                            subtitle = "Another focused detox day completed without short-form video."
+                        )
+                    }
+                    streak.currentStreak > prevGoal -> {
+                        _goalAchievementPulseToken.value += 1L
+                        _activeStreakCelebration.value = StreakCelebrationEvent(
+                            type = StreakCelebrationType.DAILY_GOAL,
+                            previousStreak = prevGoal,
+                            newStreak = streak.currentStreak,
+                            longestStreak = streak.longestStreak,
+                            isNewBest = streak.currentStreak >= streak.longestStreak && streak.currentStreak > 0,
+                            subtitle = "Daily short-video goal achieved! Your mindful consistency is growing."
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private fun startDetoxCountdownTicker() {
@@ -219,6 +345,53 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
 
     fun clearStatusMessage() {
         _statusMessage.value = null
+    }
+
+    fun dismissStreakCelebration() {
+        _activeStreakCelebration.value = null
+    }
+
+    fun checkInDailyGoal() = viewModelScope.launch {
+        val todayKey = DateTimeUtils.dayKey(System.currentTimeMillis())
+        val summary = repository.recordDailyGoalCheckIn(todayKey)
+        if (summary.goalAchieved) {
+            _goalAchievementPulseToken.value += 1L
+            refreshAchievementsAndStreak()
+            postStatus("Daily goal achieved! Streak updated.")
+        } else {
+            postStatus("Today's count (${summary.totalVideos}) exceeds your ${summary.goal} daily limit.")
+        }
+    }
+
+    fun previewStreakCelebration(type: StreakCelebrationType) {
+        val currentStreak = uiState.value.streak
+        val (prev, best, subtitle) = if (type == StreakCelebrationType.DETOX) {
+            val p = currentStreak.detoxCurrentStreak
+            val next = p + 1
+            Triple(
+                p,
+                maxOf(currentStreak.detoxLongestStreak, next),
+                "Another focused detox day completed without short-form video."
+            )
+        } else {
+            val p = currentStreak.currentStreak
+            val next = p + 1
+            Triple(
+                p,
+                maxOf(currentStreak.longestStreak, next),
+                "Daily short-video goal achieved! Your mindful consistency is growing."
+            )
+        }
+        val nextVal = prev + 1
+        _goalAchievementPulseToken.value += 1L
+        _activeStreakCelebration.value = StreakCelebrationEvent(
+            type = type,
+            previousStreak = prev,
+            newStreak = nextVal,
+            longestStreak = best,
+            isNewBest = nextVal >= best,
+            subtitle = subtitle
+        )
     }
 
     private fun postStatus(message: String) {
@@ -490,6 +663,19 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
         repository.settingsDataStore.setHideExactBreakdownOnShare(hide)
     }
 
+    fun setDataUsageTrackingEnabled(enabled: Boolean) = viewModelScope.launch {
+        repository.settingsDataStore.setDataUsageTrackingEnabled(enabled)
+        postStatus(
+            if (enabled) "Internet data meter enabled for Reels & Shorts"
+            else "Internet data meter disabled"
+        )
+    }
+
+    fun setVideoQualityPreset(preset: VideoQualityPreset) = viewModelScope.launch {
+        repository.settingsDataStore.setVideoQualityPreset(preset)
+        postStatus("Bitrate calibration set to ${preset.label} (${preset.subtitle})")
+    }
+
     // --- Privacy & Local Data ---
     fun clearTrackingHistory() = viewModelScope.launch {
         repository.clearTrackingHistory()
@@ -546,11 +732,17 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
             ?.let { (it.plannedDurationMillis / 60_000L).toInt() }
             ?: state.settings.dailyDetoxGoalMinutes
 
+        val dataSublineSuffix = if (state.settings.dataUsageTrackingEnabled && state.todayDataBytes > 0L) {
+            " • Data: ${DataUsageFormatter.format(state.todayDataBytes)}"
+        } else {
+            ""
+        }
+
         val (metric, headline, subline) = when (type) {
             ShareCardType.DAILY_REPORT -> Triple(
                 "$total",
                 "Today I watched $total short videos.",
-                "Daily goal: $goal videos • Streak: ${state.streak.currentStreak} days"
+                "Daily goal: $goal videos • Streak: ${state.streak.currentStreak} days$dataSublineSuffix"
             )
             ShareCardType.REDUCTION_ACHIEVEMENT -> Triple(
                 "-$reductionPct%",
@@ -753,13 +945,14 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
     private suspend fun refreshAchievementsAndStreak() {
         val todayKey = DateTimeUtils.dayKey(System.currentTimeMillis())
         val allSummaries = repository.getAllSummaries()
-        val streak = container.evaluateStreakUseCase.calculate(allSummaries, todayKey)
+        val completedDetoxSessions = repository.getCompletedDetoxSessions()
+        val streak = container.evaluateStreakUseCase.calculate(allSummaries, todayKey, completedDetoxSessions)
         repository.saveStreak(streak)
         container.evaluateAchievementUseCase(
             summaries = allSummaries,
             goal = repository.getGoalSnapshot(),
             streak = streak,
-            completedDetoxCount = repository.getCompletedDetoxCount()
+            completedDetoxCount = completedDetoxSessions.size
         )
     }
 
@@ -791,7 +984,9 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
     private data class AnalyticsAndForegroundData(
         val interactions: List<DailyScrollInteractionEntity>,
         val buckets: List<HourlyScrollBucketEntity>,
-        val foregroundState: ForegroundSocialAppState
+        val foregroundState: ForegroundSocialAppState,
+        val goalAchievementPulseToken: Long,
+        val activeStreakCelebration: StreakCelebrationEvent?
     )
 
     private data class LabSignalSpec(

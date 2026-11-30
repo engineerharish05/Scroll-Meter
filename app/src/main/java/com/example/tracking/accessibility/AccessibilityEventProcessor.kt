@@ -18,6 +18,9 @@ import com.example.domain.usecase.EvaluateDailyLimitUseCase
 import com.example.domain.usecase.EvaluateStreakUseCase
 import com.example.tracking.deduplication.EventDeduplicator
 import com.example.tracking.detection.DetectionDiagnosticsLogger
+import com.example.tracking.network.DataUsageFormatter
+import com.example.tracking.network.ShortVideoDataUsageCalculator
+import com.example.tracking.network.ShortVideoDataUsageTracker
 import com.example.utils.ClockProvider
 import com.example.utils.DateTimeUtils
 import com.example.utils.SystemClockProvider
@@ -30,6 +33,7 @@ data class LiveTrackingState(
     val foregroundPlatform: ShortVideoPlatform? = null,
     val inShortVideoFeed: Boolean = false,
     val todayTotal: Int = 0,
+    val todayDataBytes: Long = 0L,
     val dailyGoal: Int = 100,
     val overlayMode: OverlayMode = OverlayMode.COMPACT,
     val activeDetoxRemainingMillis: Long = 0L,
@@ -53,6 +57,7 @@ class AccessibilityEventProcessor(
     private val evaluateAchievement: EvaluateAchievementUseCase,
     private val applyBlockRule: ApplyBlockRuleUseCase,
     private val diagnosticsLogger: DetectionDiagnosticsLogger,
+    private val dataUsageTracker: ShortVideoDataUsageTracker? = null,
     private val clock: ClockProvider = SystemClockProvider
 ) {
     private val _liveState = MutableStateFlow(LiveTrackingState())
@@ -137,6 +142,23 @@ class AccessibilityEventProcessor(
                 }
 
                 if (!dedupDecision.isDuplicate && !alreadyInDb) {
+                    val dataMeasurement = if (settings.dataUsageTrackingEnabled) {
+                        dataUsageTracker?.measureTransitionBytes(
+                            appPackage = snapshot.packageName,
+                            platform = platform,
+                            timestampMillis = snapshot.timestampMillis,
+                            qualityPreset = settings.videoQualityPreset,
+                            isSimulated = snapshot.isSimulated
+                        ) ?: ShortVideoDataUsageCalculator.resolveEventMeasurement(
+                            osDeltaBytes = null,
+                            platform = platform,
+                            preset = settings.videoQualityPreset,
+                            transportLabel = "Network",
+                            isSimulated = snapshot.isSimulated
+                        )
+                    } else {
+                        null
+                    }
                     summary = countVideoConsumption(
                         appPackage = snapshot.packageName,
                         platform = platform,
@@ -149,20 +171,27 @@ class AccessibilityEventProcessor(
                             DetectionMethod.ACCESSIBILITY_STRUCTURAL
                         },
                         deduplicationKey = dedupDecision.deduplicationKey,
-                        eventType = snapshot.eventTypeName
+                        eventType = snapshot.eventTypeName,
+                        dataBytes = dataMeasurement?.bytes ?: 0L,
+                        dataMeasuredByOs = dataMeasurement?.isOsMeasured ?: false
                     )
                     countIncremented = true
-                    detailNote = "Counted +1 ${platform.feedLabel} (total today: ${summary.totalVideos})"
+                    val dataNote = dataMeasurement?.let {
+                        val tag = if (it.isOsMeasured) "OS" else "Est."
+                        " • +${DataUsageFormatter.format(it.bytes)} ($tag)"
+                    } ?: ""
+                    detailNote = "Counted +1 ${platform.feedLabel} (total today: ${summary.totalVideos})$dataNote"
 
-                    // Update streak & achievements locally
+                    // Update both daily goal & detox streaks and achievements locally
                     val allSummaries = repository.getAllSummaries()
-                    val streak = evaluateStreak.calculate(allSummaries, todayKey)
+                    val completedDetoxSessions = repository.getCompletedDetoxSessions()
+                    val streak = evaluateStreak.calculate(allSummaries, todayKey, completedDetoxSessions)
                     repository.saveStreak(streak)
                     evaluateAchievement(
                         summaries = allSummaries,
                         goal = goal,
                         streak = streak,
-                        completedDetoxCount = repository.getCompletedDetoxCount()
+                        completedDetoxCount = completedDetoxSessions.size
                     )
                 } else if (alreadyInDb) {
                     dedupStatus = "Suppressed by Room persistence guard"
@@ -214,6 +243,10 @@ class AccessibilityEventProcessor(
             foregroundPlatform = platform,
             inShortVideoFeed = classification.isShortVideoFeed,
             todayTotal = summary?.totalVideos ?: 0,
+            todayDataBytes = ShortVideoDataUsageCalculator.resolveSummaryTotalBytes(
+                summary = summary,
+                preset = settings.videoQualityPreset
+            ),
             dailyGoal = effectiveGoal,
             overlayMode = overlayMode,
             activeDetoxRemainingMillis = detoxRemaining,
@@ -242,6 +275,7 @@ class AccessibilityEventProcessor(
     }
 
     fun onLeftSupportedApps() {
+        dataUsageTracker?.resetPackageWindow()
         _liveState.value = _liveState.value.copy(
             foregroundPlatform = null,
             inShortVideoFeed = false,
@@ -252,5 +286,6 @@ class AccessibilityEventProcessor(
     fun resetTrackingSession() {
         detectVideoTransition.reset()
         deduplicator.clear()
+        dataUsageTracker?.resetPackageWindow()
     }
 }

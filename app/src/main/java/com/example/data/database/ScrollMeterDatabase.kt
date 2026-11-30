@@ -40,7 +40,7 @@ import com.example.data.database.entity.VideoEventEntity
         BlockRuleEntity::class,
         AchievementEntity::class
     ],
-    version = 2,
+    version = 4,
     exportSchema = false
 )
 abstract class ScrollMeterDatabase : RoomDatabase() {
@@ -136,7 +136,41 @@ abstract class ScrollMeterDatabase : RoomDatabase() {
             }
         }
 
-        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+        /**
+         * Non-destructive migration from v2 to v3 adding separate detox streak columns to streak_records.
+         */
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `streak_records` ADD COLUMN `detoxCurrentStreak` INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE `streak_records` ADD COLUMN `detoxLongestStreak` INTEGER NOT NULL DEFAULT 0"
+                )
+                db.execSQL(
+                    "ALTER TABLE `streak_records` ADD COLUMN `lastDetoxCompletedDate` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        }
+
+        /**
+         * Non-destructive migration from v3 to v4 adding local Reels/Shorts internet data
+         * consumption columns to video_events, sessions, and daily_summaries.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `video_events` ADD COLUMN `dataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `video_events` ADD COLUMN `dataMeasuredByOs` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `dataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `daily_summaries` ADD COLUMN `totalDataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `daily_summaries` ADD COLUMN `instagramDataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `daily_summaries` ADD COLUMN `youtubeDataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `daily_summaries` ADD COLUMN `facebookDataBytes` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `daily_summaries` ADD COLUMN `hasOsMeasuredData` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         @Volatile
         private var INSTANCE: ScrollMeterDatabase? = null
