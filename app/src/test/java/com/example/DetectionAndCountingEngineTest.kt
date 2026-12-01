@@ -3,9 +3,12 @@ package com.example
 import android.view.accessibility.AccessibilityEvent
 import com.example.domain.model.AccessibilitySignalSnapshot
 import com.example.domain.model.ConfidenceLevel
+import com.example.domain.model.DecisionReasonCode
+import com.example.domain.model.FeedClassificationState
 import com.example.domain.model.FeedType
 import com.example.domain.model.ScreenClassification
 import com.example.domain.model.ShortVideoPlatform
+import com.example.domain.model.TransitionMachineState
 import com.example.tracking.deduplication.EventDeduplicator
 import com.example.tracking.detection.ConfidenceScorer
 import com.example.tracking.detection.facebook.FacebookDetector
@@ -33,10 +36,11 @@ class DetectionAndCountingEngineTest {
             viewResourceIds = setOf("clips_viewer_view_pager", "clips_video_container"),
             selectedTabLabels = setOf("reels"),
             structuralHints = setOf("vertical_pager"),
-            activeContainerSignature = "clip_1"
+            videoStructuralToken = "clip_1"
         )
         val reelsResult = instagramDetector.classify(reelsSignal)
-        assertTrue(reelsResult.isShortVideoFeed)
+        assertTrue(reelsResult.isConfirmedShortVideoFeed)
+        assertEquals(FeedClassificationState.CONFIRMED_FEED, reelsResult.classificationState)
         assertEquals(ScreenClassification.INSTAGRAM_REELS_VIEWER, reelsResult.screenClassification)
         assertEquals(ConfidenceLevel.HIGH, reelsResult.confidence)
 
@@ -45,7 +49,8 @@ class DetectionAndCountingEngineTest {
             structuralHints = setOf("comments_sheet")
         )
         val commentsResult = instagramDetector.classify(commentsSignal)
-        assertFalse(commentsResult.isShortVideoFeed)
+        assertFalse(commentsResult.isConfirmedShortVideoFeed)
+        assertEquals(FeedClassificationState.NOT_FEED, commentsResult.classificationState)
         assertTrue(commentsResult.isExcludedContext)
         assertEquals(ScreenClassification.INSTAGRAM_COMMENTS, commentsResult.screenClassification)
 
@@ -57,7 +62,7 @@ class DetectionAndCountingEngineTest {
             structuralHints = setOf("direct_messages")
         )
         val dmResult = instagramDetector.classify(dmSignal)
-        assertFalse(dmResult.isShortVideoFeed)
+        assertFalse(dmResult.isConfirmedShortVideoFeed)
         assertEquals(ScreenClassification.INSTAGRAM_DIRECT_MESSAGES, dmResult.screenClassification)
     }
 
@@ -69,10 +74,11 @@ class DetectionAndCountingEngineTest {
             eventTypeName = "TYPE_VIEW_SCROLLED",
             viewResourceIds = setOf("reel_watch_fragment_root", "reel_recycler"),
             selectedTabLabels = setOf("shorts"),
-            activeContainerSignature = "yt_1"
+            videoStructuralToken = "yt_1"
         )
         val shortsResult = youTubeDetector.classify(shortsSignal)
-        assertTrue(shortsResult.isShortVideoFeed)
+        assertTrue(shortsResult.isConfirmedShortVideoFeed)
+        assertEquals(FeedClassificationState.CONFIRMED_FEED, shortsResult.classificationState)
         assertEquals(ScreenClassification.YOUTUBE_SHORTS_VIEWER, shortsResult.screenClassification)
         assertEquals(ConfidenceLevel.HIGH, shortsResult.confidence)
 
@@ -83,7 +89,7 @@ class DetectionAndCountingEngineTest {
             viewResourceIds = setOf("watch_while_time_bar_view", "next_gen_watch_layout")
         )
         val longFormResult = youTubeDetector.classify(longFormSignal)
-        assertFalse(longFormResult.isShortVideoFeed)
+        assertFalse(longFormResult.isConfirmedShortVideoFeed)
         assertEquals(ScreenClassification.YOUTUBE_LONG_FORM_PLAYER, longFormResult.screenClassification)
     }
 
@@ -95,10 +101,11 @@ class DetectionAndCountingEngineTest {
             eventTypeName = "TYPE_VIEW_SCROLLED",
             viewResourceIds = setOf("reels_viewer", "fb_shorts"),
             structuralHints = setOf("vertical_pager"),
-            activeContainerSignature = "fb_1"
+            videoStructuralToken = "fb_1"
         )
         val reelsRes = facebookDetector.classify(fbReels)
-        assertTrue(reelsRes.isShortVideoFeed)
+        assertTrue(reelsRes.isConfirmedShortVideoFeed)
+        assertEquals(FeedClassificationState.CONFIRMED_FEED, reelsRes.classificationState)
         assertEquals(ConfidenceLevel.HIGH, reelsRes.confidence)
 
         val fbGroups = AccessibilitySignalSnapshot(
@@ -109,73 +116,83 @@ class DetectionAndCountingEngineTest {
             structuralHints = setOf("groups_screen")
         )
         val groupsRes = facebookDetector.classify(fbGroups)
-        assertFalse(groupsRes.isShortVideoFeed)
+        assertFalse(groupsRes.isConfirmedShortVideoFeed)
         assertEquals(ScreenClassification.FACEBOOK_GROUPS, groupsRes.screenClassification)
     }
 
     @Test
-    fun `transition detector counts distinct videos and ignores in place refreshes`() {
-        val detector = TransitionDetector()
+    fun `transition detector stabilizes feed entry without counting, ignores refreshes, and counts distinct next video`() {
+        val detector = TransitionDetector(stabilizationWindowMillis = 400L)
         val baseSignal = AccessibilitySignalSnapshot(
             packageName = "com.instagram.android",
-            eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
-            eventTypeName = "TYPE_VIEW_SCROLLED",
+            eventType = AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
+            eventTypeName = "TYPE_WINDOW_STATE_CHANGED",
             viewResourceIds = setOf("clips_viewer_view_pager", "clips_video_container"),
             selectedTabLabels = setOf("reels"),
-            activeContainerSignature = "clip_A",
+            videoStructuralToken = "clip_A",
             scrollIndex = 0,
-            timestampMillis = 1_000L
+            itemCount = 20,
+            timestampMillis = 1_000L,
+            monotonicTimeMillis = 1_000L
         )
         val cls = instagramDetector.classify(baseSignal)
 
-        // Entry into feed counts video 1
+        // Entry into feed stabilizes baseline and must NOT count blindly
         val first = detector.evaluate(baseSignal, cls)
-        assertTrue(first.isNewVideoTransition)
-        assertEquals(ConfidenceLevel.HIGH, confidenceScorer.evaluate(cls, first))
+        assertFalse(first.isNewVideoTransition)
+        assertEquals(TransitionMachineState.STABILIZING, first.machineState)
+        assertEquals(DecisionReasonCode.FEED_ENTRY_STABILIZING, first.reasonCode)
 
-        // Redundant content refresh on SAME clip_A must NOT count
+        // Redundant content refresh on SAME clip_A after stabilization must NOT count
         val refresh = detector.evaluate(
             baseSignal.copy(
                 eventType = AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED,
                 eventTypeName = "TYPE_WINDOW_CONTENT_CHANGED",
-                timestampMillis = 2_000L
+                timestampMillis = 2_000L,
+                monotonicTimeMillis = 2_000L
             ),
             cls
         )
         assertFalse(refresh.isNewVideoTransition)
+        assertEquals(DecisionReasonCode.SAME_VIDEO_REFRESH, refresh.reasonCode)
 
-        // Real transition to clip_B counts video 2
+        // Real transition to clip_B counts +1
         val next = detector.evaluate(
             baseSignal.copy(
-                activeContainerSignature = "clip_B",
+                eventType = AccessibilityEvent.TYPE_VIEW_SCROLLED,
+                eventTypeName = "TYPE_VIEW_SCROLLED",
+                videoStructuralToken = "clip_B",
                 scrollIndex = 1,
                 scrollDeltaY = 500,
-                timestampMillis = 4_000L
+                timestampMillis = 4_000L,
+                monotonicTimeMillis = 4_000L
             ),
             cls
         )
         assertTrue(next.isNewVideoTransition)
+        assertEquals(DecisionReasonCode.NEW_VIDEO_CONFIRMED, next.reasonCode)
         assertEquals(ConfidenceLevel.HIGH, confidenceScorer.evaluate(cls, next))
     }
 
     @Test
-    fun `deduplicator blocks rapid bursts and repeated fingerprints while allowing consecutive videos`() {
-        val deduplicator = EventDeduplicator(transitionCooldownMillis = 750L, sameVideoWindowMillis = 15_000L)
+    fun `deduplicator collapses duplicate logical transitions while allowing rapid distinct swipes`() {
+        val deduplicator = EventDeduplicator(sameTransitionWindowMillis = 10_000L)
 
         // Video 1 accepted
-        val d1 = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "short_1", 10_000L)
+        val d1 = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "YOUTUBE:SHORTS:tok:short_1", 10_000L)
         assertFalse(d1.isDuplicate)
 
-        // Burst event 200ms later rejected by cooldown
-        val burst = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "short_2", 10_200L)
-        assertTrue(burst.isDuplicate)
+        // Rapid distinct transition 200ms later MUST be accepted (no global 750ms cooldown loss!)
+        val rapidDistinct = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "YOUTUBE:SHORTS:tok:short_2", 10_200L)
+        assertFalse(rapidDistinct.isDuplicate)
 
-        // Legitimate next video 2 seconds later accepted
-        val d2 = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "short_2", 12_000L)
-        assertFalse(d2.isDuplicate)
+        // Duplicate event for the exact same short_2 within window is rejected
+        val dupSame = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "YOUTUBE:SHORTS:tok:short_2", 10_500L)
+        assertTrue(dupSame.isDuplicate)
+        assertEquals(DecisionReasonCode.DUPLICATE_EVENT, dupSame.reasonCode)
 
-        // Re-seeing exact same short_1 within 15s window rejected as duplicate
-        val reopened = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "short_1", 15_000L)
+        // Re-seeing exact same short_1 within 10s window rejected as duplicate
+        val reopened = deduplicator.evaluate(ShortVideoPlatform.YOUTUBE, FeedType.SHORTS, "YOUTUBE:SHORTS:tok:short_1", 15_000L)
         assertTrue(reopened.isDuplicate)
     }
 }

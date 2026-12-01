@@ -2,6 +2,7 @@ package com.example.domain.usecase
 
 import com.example.data.database.entity.DailySummaryEntity
 import com.example.data.database.entity.GoalEntity
+import com.example.data.repository.RecordVideoResult
 import com.example.data.repository.ScrollMeterRepository
 import com.example.domain.model.AccessibilitySignalSnapshot
 import com.example.domain.model.ConfidenceLevel
@@ -9,6 +10,7 @@ import com.example.domain.model.DailyLimitEvaluation
 import com.example.domain.model.DetectionMethod
 import com.example.domain.model.FeedType
 import com.example.domain.model.ShortVideoPlatform
+import com.example.tracking.detection.ConfidenceEvaluation
 import com.example.tracking.detection.ConfidenceScorer
 import com.example.tracking.detection.FeedClassificationResult
 import com.example.tracking.detection.PlatformDetector
@@ -40,7 +42,8 @@ class DetectVideoTransitionUseCase(
 ) {
     data class Output(
         val transition: TransitionEvaluation,
-        val confidence: ConfidenceLevel
+        val confidence: ConfidenceLevel,
+        val confidenceEvaluation: ConfidenceEvaluation
     )
 
     operator fun invoke(
@@ -48,9 +51,17 @@ class DetectVideoTransitionUseCase(
         classification: FeedClassificationResult
     ): Output {
         val transition = transitionDetector.evaluate(snapshot, classification)
-        val confidence = confidenceScorer.evaluate(classification, transition)
-        return Output(transition = transition, confidence = confidence)
+        val evaluation = confidenceScorer.evaluateDetailed(classification, transition)
+        return Output(
+            transition = transition,
+            confidence = evaluation.level,
+            confidenceEvaluation = evaluation
+        )
     }
+
+    fun enterRecoveryMode(nowMonotonicMillis: Long) = transitionDetector.enterRecoveryMode(nowMonotonicMillis)
+
+    fun onLeftPlatform(platform: ShortVideoPlatform? = null) = transitionDetector.onLeftPlatform(platform)
 
     fun reset(platform: ShortVideoPlatform? = null) = transitionDetector.reset(platform)
 }
@@ -70,7 +81,33 @@ class CountVideoConsumptionUseCase(
         dataBytes: Long = 0L,
         dataMeasuredByOs: Boolean = false
     ): DailySummaryEntity {
-        return repository.recordVideoEvent(
+        return recordIdempotent(
+            appPackage = appPackage,
+            platform = platform,
+            feedType = feedType,
+            timestampMillis = timestampMillis,
+            confidence = confidence,
+            detectionMethod = detectionMethod,
+            deduplicationKey = deduplicationKey,
+            eventType = eventType,
+            dataBytes = dataBytes,
+            dataMeasuredByOs = dataMeasuredByOs
+        ).summary
+    }
+
+    suspend fun recordIdempotent(
+        appPackage: String,
+        platform: ShortVideoPlatform,
+        feedType: FeedType,
+        timestampMillis: Long,
+        confidence: ConfidenceLevel,
+        detectionMethod: DetectionMethod,
+        deduplicationKey: String,
+        eventType: String,
+        dataBytes: Long = 0L,
+        dataMeasuredByOs: Boolean = false
+    ): RecordVideoResult {
+        return repository.recordVideoEventIdempotent(
             appPackage = appPackage,
             platform = platform,
             feedType = feedType,

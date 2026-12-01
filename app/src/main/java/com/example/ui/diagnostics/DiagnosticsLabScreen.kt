@@ -1,5 +1,6 @@
 package com.example.ui.diagnostics
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -29,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ConfidenceLevel
@@ -50,10 +53,12 @@ fun DiagnosticsLabScreen(
     onSimulateExclusion: (ShortVideoPlatform, String) -> Unit,
     onSimulateForegroundGuard: (SocialMediaApp) -> Unit,
     onPreviewStreakCelebration: (StreakCelebrationType) -> Unit,
+    onExportDiagnosticsReport: (Context) -> Unit,
     onClearLogs: () -> Unit,
     onOpenPermissions: () -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val diag = state.diagnostics
     val fg = state.foregroundSocialState
 
@@ -67,6 +72,12 @@ fun DiagnosticsLabScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = { onExportDiagnosticsReport(context) },
+                        modifier = Modifier.testTag("diag_export_report_btn")
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = "Export sanitized local debug report")
+                    }
                     IconButton(onClick = onClearLogs, modifier = Modifier.testTag("diag_clear_logs_btn")) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear diagnostic logs")
                     }
@@ -107,7 +118,9 @@ fun DiagnosticsLabScreen(
                         DiagRow("Foreground Package", diag.foregroundPackage)
                         DiagRow("Active Detector", diag.activeDetector)
                         DiagRow("Detected Screen", diag.detectedScreen.label)
-                        DiagRow("Feed State", if (diag.inShortVideoFeed) "IN SHORT-VIDEO FEED" else "Outside Short Feed", diag.inShortVideoFeed)
+                        DiagRow("Feed State", if (diag.inShortVideoFeed) "CONFIRMED SHORT FEED" else "Outside / Unconfirmed", diag.inShortVideoFeed)
+                        DiagRow("State Machine", diag.stateMachineState.label)
+                        DiagRow("Last Reason Code", diag.lastReasonCode.label)
                         DiagRow("Last Event Type", diag.lastEventType)
                         DiagRow("Last Transition", diag.lastTransitionSummary)
                         DiagRow(
@@ -167,7 +180,7 @@ fun DiagnosticsLabScreen(
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Pipeline Validation Controls (Dev Lab)", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Dispatch synthetic structural Accessibility signals through the real detector, transition, confidence, deduplication, and Room pipeline. Real-device testing with Instagram/YouTube/Facebook builds is still required to validate vendor UI IDs.",
+                            text = "Dispatch synthetic structural Accessibility signals through the real detector, transition state machine, confidence gate, deduplicator, and Room pipeline. First tap enters and stabilizes the feed (0 counted by design); subsequent taps simulate confirmed video transitions. Real-device testing on Instagram/YouTube/Facebook builds is still required to validate vendor UI IDs.",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -319,11 +332,16 @@ private fun DiagnosticLogCard(entry: DiagnosticLogEntry) {
                 )
             }
             Text(
-                text = "${entry.screenClassification.label} (${entry.confidence.label})",
+                text = "${entry.screenClassification.label} (${entry.confidence.label}) • ${entry.stateMachineState.label}",
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = "${entry.deduplicationStatus} • ${entry.detailNote}",
+                text = "Reason: ${entry.reasonCode.label} • ${entry.deduplicationStatus}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = entry.detailNote,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

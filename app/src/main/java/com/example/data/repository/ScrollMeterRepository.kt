@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import androidx.room.withTransaction
 import com.example.data.database.ScrollMeterDatabase
 import com.example.data.database.dao.HourlyAnalyticsAggregate
 import com.example.data.database.dao.PlatformAnalyticsAggregate
@@ -23,11 +24,21 @@ import com.example.domain.model.ShortVideoPlatform
 import com.example.utils.ClockProvider
 import com.example.utils.DateTimeUtils
 import com.example.utils.SystemClockProvider
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
+
+data class RecordVideoResult(
+    val summary: DailySummaryEntity,
+    val inserted: Boolean
+)
 
 class ScrollMeterRepository(
     private val database: ScrollMeterDatabase,
@@ -52,9 +63,22 @@ class ScrollMeterRepository(
 
     val settingsFlow: Flow<AppSettings> = settingsDataStore.settingsFlow
 
+    /**
+     * Emits the current local calendar dayKey and re-emits automatically when midnight rolls over
+     * or timezone changes while the app or overlay service remains alive.
+     */
+    private fun currentDayKeyFlow(): Flow<String> = flow {
+        while (true) {
+            emit(DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone()))
+            delay(30_000L)
+        }
+    }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeTodaySummary(): Flow<DailySummaryEntity?> {
-        val today = DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone())
-        return dailySummaryDao.observeSummaryForDate(today)
+        return currentDayKeyFlow().flatMapLatest { today ->
+            dailySummaryDao.observeSummaryForDate(today)
+        }
     }
 
     fun observeSummaryForDate(dayKey: String): Flow<DailySummaryEntity?> =
@@ -66,9 +90,11 @@ class ScrollMeterRepository(
     fun observeRecentSessions(limit: Int = 15): Flow<List<SessionEntity>> =
         sessionDao.observeRecentSessions(limit)
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun observeTodayEvents(): Flow<List<VideoEventEntity>> {
-        val today = DateTimeUtils.dayKey(clock.nowMillis(), clock.timeZone())
-        return videoEventDao.observeEventsForDay(today)
+        return currentDayKeyFlow().flatMapLatest { today ->
+            videoEventDao.observeEventsForDay(today)
+        }
     }
 
     fun observeRecentEvents(limit: Int = 100): Flow<List<VideoEventEntity>> =
@@ -181,8 +207,56 @@ class ScrollMeterRepository(
         dataBytes: Long = 0L,
         dataMeasuredByOs: Boolean = false
     ): DailySummaryEntity {
+        return recordVideoEventIdempotent(
+            appPackage = appPackage,
+            platform = platform,
+            feedType = feedType,
+            timestampMillis = timestampMillis,
+            confidence = confidence,
+            detectionMethod = detectionMethod,
+            deduplicationKey = deduplicationKey,
+            eventType = eventType,
+            dataBytes = dataBytes,
+            dataMeasuredByOs = dataMeasuredByOs
+        ).summary
+    }
+
+    /**
+     * Atomically checks for an existing duplicate transition key and persists the event,
+     * hourly bucket, session, and recalculated daily summary inside a single Room transaction.
+     * Guarantees at-most-once counting even across retries or service recovery.
+     */
+    suspend fun recordVideoEventIdempotent(
+        appPackage: String,
+        platform: ShortVideoPlatform,
+        feedType: FeedType,
+        timestampMillis: Long,
+        confidence: ConfidenceLevel,
+        detectionMethod: DetectionMethod,
+        deduplicationKey: String,
+        eventType: String,
+        dataBytes: Long = 0L,
+        dataMeasuredByOs: Boolean = false,
+        dedupLookbackMillis: Long = 10_000L
+    ): RecordVideoResult = database.withTransaction {
         val dayKey = DateTimeUtils.dayKey(timestampMillis, clock.timeZone())
         val safeBytes = dataBytes.coerceAtLeast(0L)
+
+        if (deduplicationKey.isNotBlank()) {
+            val existingCount = videoEventDao.countRecentByDeduplicationKey(
+                key = deduplicationKey,
+                sinceMillis = (timestampMillis - dedupLookbackMillis).coerceAtLeast(0L)
+            )
+            if (existingCount > 0) {
+                val existingSummary = dailySummaryDao.getSummaryForDate(dayKey)
+                    ?: recalculateDailySummary(dayKey)
+                return@withTransaction RecordVideoResult(
+                    summary = existingSummary,
+                    inserted = false
+                )
+            }
+        }
+
         val event = VideoEventEntity(
             appPackage = appPackage,
             platform = platform.name,
@@ -201,7 +275,8 @@ class ScrollMeterRepository(
         videoEventDao.insert(event)
         incrementHourlyBucket(dayKey, timestampMillis, platform)
         updateOrCreateSession(appPackage, platform, feedType, dayKey, timestampMillis, safeBytes)
-        return recalculateDailySummary(dayKey)
+        val summary = recalculateDailySummary(dayKey)
+        RecordVideoResult(summary = summary, inserted = true)
     }
 
     private suspend fun incrementHourlyBucket(

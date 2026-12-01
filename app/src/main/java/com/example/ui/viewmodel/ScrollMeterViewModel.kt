@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
 import android.os.Environment
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.FileProvider
@@ -28,6 +29,7 @@ import com.example.domain.model.AppSettings
 import com.example.domain.model.BlockDecision
 import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.ConfidenceLevel
+import com.example.domain.model.DecisionReasonCode
 import com.example.domain.model.DetoxMode
 import com.example.domain.model.DiagnosticSnapshot
 import com.example.domain.model.ForegroundBlockerMode
@@ -589,7 +591,8 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
     }
 
     override fun onCleared() {
-        previewBlockerManager?.dismiss()
+        previewBlockerManager?.destroy()
+        previewBlockerManager = null
         super.onCleared()
     }
 
@@ -822,6 +825,30 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
         container.diagnosticsLogger.clearLogs()
     }
 
+    fun exportDiagnosticsReport(context: Context) = viewModelScope.launch {
+        val report = withContext(Dispatchers.IO) {
+            container.diagnosticsLogger.exportSanitizedReport()
+        }
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(context.cacheDir, "share_cards").apply { mkdirs() }
+            val out = File(dir, "scrollmeter_diagnostics_${System.currentTimeMillis()}.txt")
+            FileOutputStream(out).use { it.write(report.toByteArray()) }
+            out
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "ScrollMeter Sanitized Local Diagnostics Report")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(intent, "Export Sanitized Debug Report"))
+        }.onFailure {
+            postStatus("Unable to open share sheet for diagnostics report")
+        }
+    }
+
     fun simulateLabShortVideoTransition(platform: ShortVideoPlatform) = viewModelScope.launch {
         val seq = labSequenceCounter++
         val (pkg, ids, tabs, hints) = when (platform) {
@@ -853,16 +880,25 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
                 viewResourceIds = ids,
                 selectedTabLabels = tabs,
                 structuralHints = hints,
-                activeContainerSignature = "${platform.name.lowercase()}_clip_$seq",
+                activeContainerSignature = "",
                 scrollIndex = seq,
+                toIndex = seq,
+                itemCount = seq + 10,
                 scrollDeltaY = 480,
+                videoStructuralToken = "${platform.name.lowercase()}_clip_$seq",
                 timestampMillis = System.currentTimeMillis(),
+                monotonicTimeMillis = SystemClock.elapsedRealtime(),
                 isSimulated = true
             )
         )
+        val reason = container.eventProcessor.liveState.value.lastReasonCode
         postStatus(
-            if (counted) "Lab test: +1 ${platform.feedLabel} counted"
-            else "Lab test: suppressed (cooldown/threshold/dedup)"
+            when {
+                counted -> "Lab test: +1 ${platform.feedLabel} counted (${reason.label})"
+                reason == DecisionReasonCode.FEED_ENTRY_STABILIZING ->
+                    "Lab test: entered ${platform.feedLabel} (stabilizing, 0 counted — tap again to simulate swipe)"
+                else -> "Lab test: ignored (${reason.label})"
+            }
         )
     }
 

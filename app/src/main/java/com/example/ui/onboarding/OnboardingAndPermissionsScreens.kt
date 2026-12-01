@@ -379,7 +379,25 @@ fun PermissionSetupScreen(
                 }
             )
 
-            Spacer(modifier = Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = "Background Service & OEM Battery Reliability",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = "Some Android manufacturers (Samsung, Xiaomi, OnePlus, Vivo, Oppo) may pause background Accessibility or overlay services to save battery. If counting stops after leaving the app, set ScrollMeter's Battery usage to Unrestricted in Android App Info. ScrollMeter recovers cleanly without double-counting when the service reconnects.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
 
             OutlinedButton(
                 onClick = onRefreshPermissions,

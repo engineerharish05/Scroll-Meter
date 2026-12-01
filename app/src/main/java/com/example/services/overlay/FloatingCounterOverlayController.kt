@@ -238,7 +238,7 @@ class FloatingCounterOverlayController(
     }
 
     private fun safeUpdateLayout(view: View, lp: WindowManager.LayoutParams) {
-        if (view.isAttachedToWindow) {
+        if (view.isAttachedToWindow && Settings.canDrawOverlays(context)) {
             runCatching { windowManager.updateViewLayout(view, lp) }
         }
     }

@@ -309,6 +309,7 @@ fun ScrollMeterRoot(
                     onSimulateExclusion = viewModel::simulateLabExcludedScreen,
                     onSimulateForegroundGuard = viewModel::simulateForegroundSocialGuard,
                     onPreviewStreakCelebration = viewModel::previewStreakCelebration,
+                    onExportDiagnosticsReport = viewModel::exportDiagnosticsReport,
                     onClearLogs = viewModel::clearDiagnosticLogs,
                     onOpenPermissions = { navController.navigate(Routes.PERMISSIONS) },
                     onBack = { navController.popBackStack() }

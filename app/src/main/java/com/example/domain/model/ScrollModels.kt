@@ -118,6 +118,55 @@ enum class FeedType(val label: String) {
     UNKNOWN("Unknown")
 }
 
+/**
+ * Explicit four-state feed classification contract.
+ * Only CONFIRMED_FEED may trigger counting or feed-specific blocking.
+ * PROBABLE_FEED and UNKNOWN always fail safe (no count, no feed-only block).
+ */
+enum class FeedClassificationState(val label: String) {
+    CONFIRMED_FEED("Confirmed Feed"),
+    PROBABLE_FEED("Probable Feed"),
+    NOT_FEED("Not Short-Video Feed"),
+    UNKNOWN("Unknown")
+}
+
+/**
+ * Explicit transition state machine states per monitored platform.
+ */
+enum class TransitionMachineState(val label: String) {
+    OUTSIDE_FEED("Outside Feed"),
+    FEED_ENTERING("Feed Entering"),
+    STABILIZING("Stabilizing"),
+    IN_FEED_VIDEO_UNKNOWN("In Feed (Video Unknown)"),
+    VIDEO_CONFIRMED("Video Confirmed"),
+    TRANSITION_PENDING("Transition Pending"),
+    FEED_EXITING("Feed Exiting"),
+    RECOVERING_AFTER_SERVICE_RESTART("Recovering After Restart")
+}
+
+/**
+ * Auditable reason codes explaining every count, suppression, or block decision.
+ */
+enum class DecisionReasonCode(val label: String) {
+    FEED_CONFIRMED("Feed Confirmed"),
+    FEED_ENTRY_STABILIZING("Feed Entry Stabilizing"),
+    NEW_VIDEO_CONFIRMED("New Video Confirmed"),
+    SAME_VIDEO_REFRESH("Same Video Refresh"),
+    SAME_VIDEO_REVISIT("Same Video Revisit"),
+    WEAK_TRANSITION_SIGNAL("Weak Transition Signal"),
+    UNKNOWN_VIDEO_IDENTITY("Unknown Video Identity"),
+    UNCERTAIN_FEED("Uncertain Feed"),
+    EXCLUDED_CONTEXT("Excluded Context"),
+    FEED_EXITED("Feed Exited"),
+    SERVICE_RECOVERY_GRACE("Service Recovery Grace"),
+    BELOW_CONFIDENCE_THRESHOLD("Below Confidence Threshold"),
+    DUPLICATE_EVENT("Duplicate Event"),
+    OUT_OF_ORDER_EVENT("Out-of-Order Event"),
+    TRACKING_PAUSED("Tracking Paused"),
+    PLATFORM_DISABLED("Platform Disabled"),
+    PERSISTENCE_ERROR("Persistence Error")
+}
+
 enum class ConfidenceLevel(val score: Float, val label: String) {
     HIGH(0.90f, "High"),
     MEDIUM(0.65f, "Medium"),
@@ -274,7 +323,7 @@ data class AppSettings(
 
 /**
  * Privacy-safe structural snapshot extracted from AccessibilityEvent + rootInActiveWindow.
- * Never captures private message bodies, password fields, or arbitrary personal text.
+ * Never captures private message bodies, captions, usernames, password fields, or arbitrary personal text.
  */
 data class AccessibilitySignalSnapshot(
     val packageName: String,
@@ -287,10 +336,22 @@ data class AccessibilitySignalSnapshot(
     val structuralHints: Set<String> = emptySet(),
     val activeContainerSignature: String = "",
     val scrollIndex: Int = -1,
+    val toIndex: Int = -1,
+    val itemCount: Int = -1,
     val scrollDeltaY: Int = 0,
+    val scrollDeltaX: Int = 0,
+    val windowId: Int = -1,
+    val videoStructuralToken: String = "",
     val timestampMillis: Long = System.currentTimeMillis(),
+    val monotonicTimeMillis: Long = -1L,
     val isSimulated: Boolean = false
-)
+) {
+    /**
+     * Effective monotonic timestamp for elapsed-time math (falls back to timestampMillis in pure unit tests).
+     */
+    val effectiveMonotonicMillis: Long
+        get() = if (monotonicTimeMillis >= 0L) monotonicTimeMillis else timestampMillis
+}
 
 data class DiagnosticLogEntry(
     val id: Long,
@@ -303,7 +364,9 @@ data class DiagnosticLogEntry(
     val countIncremented: Boolean,
     val confidence: ConfidenceLevel,
     val deduplicationStatus: String,
-    val detailNote: String
+    val detailNote: String,
+    val reasonCode: DecisionReasonCode = DecisionReasonCode.UNCERTAIN_FEED,
+    val stateMachineState: TransitionMachineState = TransitionMachineState.OUTSIDE_FEED
 )
 
 data class DiagnosticSnapshot(
@@ -316,6 +379,8 @@ data class DiagnosticSnapshot(
     val lastCountIncrementMillis: Long = 0L,
     val lastConfidence: ConfidenceLevel = ConfidenceLevel.LOW,
     val lastDeduplicationResult: String = "Idle",
+    val lastReasonCode: DecisionReasonCode = DecisionReasonCode.UNCERTAIN_FEED,
+    val stateMachineState: TransitionMachineState = TransitionMachineState.OUTSIDE_FEED,
     val detectorStatus: String = "Waiting for service",
     val serviceConnected: Boolean = false,
     val recentLogs: List<DiagnosticLogEntry> = emptyList()

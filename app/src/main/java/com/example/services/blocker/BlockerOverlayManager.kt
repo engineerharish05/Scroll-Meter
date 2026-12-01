@@ -13,20 +13,28 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.example.domain.model.BlockDecision
 import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
 import com.example.utils.DateTimeUtils
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Displays a calm, non-punitive blocking overlay either:
  * 1) For feed-only Reels/Shorts restrictions (daily goal, detox, schedule, manual lock), or
  * 2) For the optional foreground social media anti-infinite-scroll guard.
  *
- * Updates text in-place when already visible for the same target/trigger to avoid flickering.
+ * Hardened for overlay lifecycle safety:
+ * - Generation token prevents stale main-thread posts from re-attaching an overlay after dismiss/destroy.
+ * - Re-checks overlay permission on main thread before adding/updating.
+ * - Single-fire button guards prevent duplicate global actions or double-tap races.
+ * - Scrollable bounded container adapts safely to landscape, split-screen, and large font scaling.
  */
 class BlockerOverlayManager(
     private val context: Context,
@@ -37,6 +45,13 @@ class BlockerOverlayManager(
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val overlayGeneration = AtomicLong(0L)
+
+    @Volatile
+    private var isDestroyed: Boolean = false
+
+    @Volatile
+    private var _isShowing: Boolean = false
 
     private var overlayView: View? = null
     private var activeOverlayKey: String? = null
@@ -44,7 +59,7 @@ class BlockerOverlayManager(
     private var statsTextView: TextView? = null
 
     val isShowing: Boolean
-        get() = overlayView != null
+        get() = _isShowing
 
     fun show(
         platform: ShortVideoPlatform,
@@ -138,9 +153,16 @@ class BlockerOverlayManager(
         secondaryButtonText: String?,
         secondaryAction: () -> Unit
     ) {
-        if (!Settings.canDrawOverlays(context)) return
+        if (isDestroyed || !Settings.canDrawOverlays(context)) return
+        val requestGeneration = overlayGeneration.incrementAndGet()
 
         mainHandler.post {
+            if (isDestroyed || overlayGeneration.get() != requestGeneration) return@post
+            if (!Settings.canDrawOverlays(context)) {
+                dismissInternal()
+                return@post
+            }
+
             // Avoid tearing down and recreating the window when already showing for the same state
             if (overlayView != null && activeOverlayKey == overlayKey) {
                 reasonTextView?.text = reasonText
@@ -151,12 +173,27 @@ class BlockerOverlayManager(
             dismissInternal()
 
             val dp = context.resources.displayMetrics.density
+            val actionDispatched = AtomicBoolean(false)
+
+            val scrollContainer = ScrollView(context).apply {
+                isFillViewport = true
+                setBackgroundColor(Color.parseColor("#F0000000"))
+            }
+
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding((28 * dp).toInt(), (40 * dp).toInt(), (28 * dp).toInt(), (40 * dp).toInt())
-                setBackgroundColor(Color.parseColor("#F0000000"))
+                setPadding(
+                    (24 * dp).toInt(),
+                    (48 * dp).toInt(),
+                    (24 * dp).toInt(),
+                    (56 * dp).toInt()
+                )
             }
+
+            val maxCardWidthPx = (520 * dp).toInt()
+            val screenWidthPx = context.resources.displayMetrics.widthPixels
+            val cardWidthPx = minOf(maxCardWidthPx, (screenWidthPx - (48 * dp).toInt()).coerceAtLeast((260 * dp).toInt()))
 
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -216,7 +253,11 @@ class BlockerOverlayManager(
                 }
                 minimumHeight = (48 * dp).toInt()
                 setPadding((28 * dp).toInt(), 0, (28 * dp).toInt(), 0)
-                setOnClickListener { primaryAction() }
+                setOnClickListener {
+                    if (actionDispatched.compareAndSet(false, true)) {
+                        primaryAction()
+                    }
+                }
             }
 
             card.addView(badge)
@@ -233,7 +274,11 @@ class BlockerOverlayManager(
                     isAllCaps = false
                     setBackgroundColor(Color.TRANSPARENT)
                     minimumHeight = (48 * dp).toInt()
-                    setOnClickListener { secondaryAction() }
+                    setOnClickListener {
+                        if (actionDispatched.compareAndSet(false, true)) {
+                            secondaryAction()
+                        }
+                    }
                 }
                 val lp = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -245,8 +290,15 @@ class BlockerOverlayManager(
             root.addView(
                 card,
                 LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    cardWidthPx,
                     LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            scrollContainer.addView(
+                root,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
                 )
             )
 
@@ -266,15 +318,36 @@ class BlockerOverlayManager(
             )
 
             runCatching {
-                windowManager.addView(root, params)
-                overlayView = root
+                windowManager.addView(scrollContainer, params)
+                overlayView = scrollContainer
                 activeOverlayKey = overlayKey
+                _isShowing = true
+            }.onFailure {
+                _isShowing = false
+                overlayView = null
+                activeOverlayKey = null
             }
         }
     }
 
     fun dismiss() {
-        mainHandler.post { dismissInternal() }
+        val dismissGeneration = overlayGeneration.incrementAndGet()
+        mainHandler.post {
+            if (overlayGeneration.get() == dismissGeneration || isDestroyed) {
+                dismissInternal()
+            }
+        }
+    }
+
+    fun destroy() {
+        isDestroyed = true
+        overlayGeneration.incrementAndGet()
+        mainHandler.removeCallbacksAndMessages(null)
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            dismissInternal()
+        } else {
+            mainHandler.post { dismissInternal() }
+        }
     }
 
     private fun dismissInternal() {
@@ -282,6 +355,7 @@ class BlockerOverlayManager(
             runCatching { windowManager.removeView(view) }
             overlayView = null
         }
+        _isShowing = false
         activeOverlayKey = null
         reasonTextView = null
         statsTextView = null
