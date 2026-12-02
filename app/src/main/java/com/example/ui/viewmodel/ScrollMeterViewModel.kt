@@ -41,6 +41,7 @@ import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.VideoQualityPreset
+import com.example.domain.usecase.GamificationState
 import com.example.domain.usecase.GenerateShareCardUseCase
 import com.example.services.blocker.BlockerOverlayManager
 import com.example.services.overlay.FloatingCounterService
@@ -108,6 +109,7 @@ data class ScrollMeterUiState(
     val todayYoutubeDataBytes: Long = 0L,
     val todayFacebookDataBytes: Long = 0L,
     val isDataUsageOsMeasured: Boolean = false,
+    val gamification: GamificationState = GamificationState(),
     val statusMessage: String? = null
 )
 
@@ -224,6 +226,19 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
             qualityPreset
         )
 
+        val gamification = container.evaluateGamificationUseCase.evaluate(
+            summaries = primary.summaries,
+            detoxHistory = secondary.detoxHistory,
+            streak = secondary.streak,
+            unlockedAchievements = tertiary.achievements,
+            todaySummary = todaySummary,
+            effectiveDailyGoal = effectiveGoal,
+            todayCompletedDetoxMinutes = todayCompletedDetoxMinutes,
+            dailyDetoxGoalMinutes = primary.settings.dailyDetoxGoalMinutes,
+            isTodayDailyGoalAchieved = isTodayDailyGoalAchieved,
+            isTodayDetoxCompleted = isTodayDetoxCompleted
+        )
+
         ScrollMeterUiState(
             isReady = true,
             settings = primary.settings,
@@ -257,6 +272,7 @@ class ScrollMeterViewModel(application: Application) : AndroidViewModel(applicat
             todayYoutubeDataBytes = todayYtDataBytes,
             todayFacebookDataBytes = todayFbDataBytes,
             isDataUsageOsMeasured = todaySummary?.hasOsMeasuredData == true,
+            gamification = gamification,
             statusMessage = tertiary.statusMessage
         )
     }.stateIn(

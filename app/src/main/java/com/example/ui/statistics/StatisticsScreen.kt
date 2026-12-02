@@ -11,13 +11,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,16 +29,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.database.entity.DailySummaryEntity
 import com.example.domain.model.ShortVideoPlatform
 import com.example.tracking.network.DataUsageFormatter
 import com.example.tracking.network.ShortVideoDataUsageCalculator
+import com.example.ui.components.LuminousProgressBar
+import com.example.ui.components.NeumorphicChip
+import com.example.ui.components.NeumorphicGlassCard
+import com.example.ui.components.NeumorphicWell
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
 import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.LocalNeumorphicGlassPalette
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
@@ -53,7 +58,7 @@ fun StatisticsScreen(
     state: ScrollMeterUiState,
     modifier: Modifier = Modifier
 ) {
-    var selectedRange by remember { mutableIntStateOf(1) } // 0 = Daily, 1 = Weekly, 2 = Monthly
+    var selectedRange by remember { mutableIntStateOf(1) } // 0 = Today, 1 = 7 Days, 2 = 30 Days
     val rangeLabels = listOf("Today", "7 Days", "30 Days")
 
     val summariesDesc = state.recentSummaries
@@ -109,7 +114,6 @@ fun StatisticsScreen(
         0L
     }
 
-    // Multi-day hourly distribution from persisted Room hourly_scroll_buckets
     val hourlyBuckets = remember(state.hourlyBuckets, state.todayEvents, selectedRange) {
         val todayKey = DateTimeUtils.dayKey(System.currentTimeMillis())
         val sinceKey = when (selectedRange) {
@@ -141,12 +145,17 @@ fun StatisticsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text(text = "Statistics", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    text = "Statistics",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Calculated strictly from locally recorded database events.",
@@ -156,12 +165,13 @@ fun StatisticsScreen(
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     rangeLabels.forEachIndexed { idx, label ->
-                        FilterChip(
+                        NeumorphicChip(
+                            label = label,
                             selected = selectedRange == idx,
                             onClick = { selectedRange = idx },
-                            label = { Text(label) },
+                            accentColor = AccentPurple,
                             modifier = Modifier.testTag("stats_range_$idx")
                         )
                     }
@@ -170,8 +180,8 @@ fun StatisticsScreen(
 
             if (activeSummaries.isEmpty() || totalVideos == 0) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    NeumorphicGlassCard(
+                        cornerRadius = 24.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -255,18 +265,18 @@ fun StatisticsScreen(
                     }
                 }
 
-                // Daily Consumption Bar Chart (real Room DailySummary data)
+                // Daily Consumption Bar Chart inside Recessed Glass Well
                 item {
                     DailyHistoryChartCard(summaries = activeSummaries)
                 }
 
                 // Per-App Breakdown Bar
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    NeumorphicGlassCard(
+                        cornerRadius = 24.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(
                                 text = if (showDataUsage) "Per-Platform Videos & Data" else "Per-Platform Breakdown",
                                 style = MaterialTheme.typography.titleMedium
@@ -297,7 +307,7 @@ fun StatisticsScreen(
                     }
                 }
 
-                // Most Active Hours (from persisted Room hourly_scroll_buckets)
+                // Most Active Hours
                 item {
                     HourlyActivityCard(
                         hourlyBuckets = hourlyBuckets,
@@ -317,24 +327,34 @@ private fun KpiCard(
     title: String,
     value: String,
     subtitle: String,
-    accentColor: androidx.compose.ui.graphics.Color,
+    accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    NeumorphicGlassCard(
+        cornerRadius = 20.dp,
+        accentGlow = accentColor,
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(text = title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = value,
                 style = MaterialTheme.typography.headlineMedium,
-                fontFamily = MaterialTheme.typography.displayLarge.fontFamily
+                fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, style = MaterialTheme.typography.labelSmall, color = accentColor)
+            Spacer(modifier = Modifier.height(3.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = accentColor,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -345,40 +365,54 @@ private fun DailyHistoryChartCard(summaries: List<DailySummaryEntity>) {
     val exceededColor = RestrictedCoral
     val maxCount = (summaries.maxOfOrNull { maxOf(it.totalVideos, it.goal) } ?: 10).coerceAtLeast(10)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    NeumorphicGlassCard(
+        cornerRadius = 24.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Usage Trend", style = MaterialTheme.typography.titleMedium)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Green bars stayed within your daily goal; red bars exceeded it.",
+                text = "Emerald bars stayed within your daily goal; coral bars exceeded it.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(150.dp)
+            NeumorphicWell(
+                cornerRadius = 18.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                val count = summaries.size.coerceAtLeast(1)
-                val slotWidth = size.width / count
-                val barWidth = (slotWidth * 0.56f).coerceIn(6.dp.toPx(), 28.dp.toPx())
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(150.dp)
+                        .padding(horizontal = 10.dp, vertical = 12.dp)
+                ) {
+                    val count = summaries.size.coerceAtLeast(1)
+                    val slotWidth = size.width / count
+                    val barWidth = (slotWidth * 0.56f).coerceIn(6.dp.toPx(), 28.dp.toPx())
 
-                summaries.forEachIndexed { idx, summary ->
-                    val ratio = (summary.totalVideos.toFloat() / maxCount.toFloat()).coerceIn(0.03f, 1f)
-                    val barHeight = size.height * ratio
-                    val x = idx * slotWidth + (slotWidth - barWidth) / 2f
-                    val y = size.height - barHeight
-                    drawRoundRect(
-                        color = if (summary.goalAchieved) achievedColor else exceededColor,
-                        topLeft = Offset(x, y),
-                        size = Size(barWidth, barHeight),
-                        cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
-                    )
+                    summaries.forEachIndexed { idx, summary ->
+                        val ratio = (summary.totalVideos.toFloat() / maxCount.toFloat()).coerceIn(0.04f, 1f)
+                        val barHeight = size.height * ratio
+                        val x = idx * slotWidth + (slotWidth - barWidth) / 2f
+                        val y = size.height - barHeight
+                        val color = if (summary.goalAchieved) achievedColor else exceededColor
+                        // Soft luminous glow behind bar
+                        drawRoundRect(
+                            color = color.copy(alpha = 0.22f),
+                            topLeft = Offset(x - 2.dp.toPx(), y - 2.dp.toPx()),
+                            size = Size(barWidth + 4.dp.toPx(), barHeight + 2.dp.toPx()),
+                            cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
+                        )
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(x, y),
+                            size = Size(barWidth, barHeight),
+                            cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+                        )
+                    }
                 }
             }
 
@@ -407,7 +441,7 @@ private fun PlatformShareRow(
     label: String,
     count: Int,
     fraction: Float,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
     dataLabel: String? = null
 ) {
     Column {
@@ -425,34 +459,26 @@ private fun PlatformShareRow(
                 style = MaterialTheme.typography.labelLarge
             )
         }
-        Spacer(modifier = Modifier.height(4.dp))
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(8.dp)
-        ) {
-            drawRoundRect(
-                color = color.copy(alpha = 0.16f),
-                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-            )
-            drawRoundRect(
-                color = color,
-                size = Size(size.width * fraction.coerceIn(0f, 1f), size.height),
-                cornerRadius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
-            )
-        }
+        Spacer(modifier = Modifier.height(6.dp))
+        LuminousProgressBar(
+            progress = fraction,
+            accentColor = color,
+            modifier = Modifier.fillMaxWidth(),
+            height = 8.dp
+        )
     }
 }
 
 @Composable
 private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLabel: String) {
+    val palette = LocalNeumorphicGlassPalette.current
     val activeColor = MeterAccentBlue
     val peakColor = WarningAmber
-    val emptyColor = MaterialTheme.colorScheme.surfaceVariant
+    val emptyColor = if (palette.isDark) Color(0xFF1F2430) else Color(0xFFCDD5E1)
     val maxBucket = (hourlyBuckets.maxOrNull() ?: 1).coerceAtLeast(1)
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    NeumorphicGlassCard(
+        cornerRadius = 24.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -462,33 +488,43 @@ private fun HourlyActivityCard(hourlyBuckets: IntArray, peakHour: Int?, rangeLab
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Most Active Hours ($rangeLabel)", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = peakHour?.let { String.format("%02d:00", it) } ?: "—",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = WarningAmber
-                )
+                NeumorphicWell(cornerRadius = 999.dp, accentBorder = if (peakHour != null) WarningAmber else null) {
+                    Text(
+                        text = peakHour?.let { String.format("%02d:00", it) } ?: "—",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = WarningAmber,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
             }
             Spacer(modifier = Modifier.height(12.dp))
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(72.dp)
+            NeumorphicWell(
+                cornerRadius = 16.dp,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                val slot = size.width / 24f
-                val barW = (slot * 0.65f).coerceAtLeast(3.dp.toPx())
-                hourlyBuckets.forEachIndexed { hr, value ->
-                    val h = if (value == 0) 6.dp.toPx() else (size.height * (value.toFloat() / maxBucket)).coerceAtLeast(10.dp.toPx())
-                    val barTint = when {
-                        value == 0 -> emptyColor
-                        hr == peakHour -> peakColor
-                        else -> activeColor
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(80.dp)
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                ) {
+                    val slot = size.width / 24f
+                    val barW = (slot * 0.65f).coerceAtLeast(3.dp.toPx())
+                    hourlyBuckets.forEachIndexed { hr, value ->
+                        val h = if (value == 0) 6.dp.toPx() else (size.height * (value.toFloat() / maxBucket)).coerceAtLeast(10.dp.toPx())
+                        val barTint = when {
+                            value == 0 -> emptyColor
+                            hr == peakHour -> peakColor
+                            else -> activeColor
+                        }
+                        drawRoundRect(
+                            color = barTint,
+                            topLeft = Offset(hr * slot + (slot - barW) / 2f, size.height - h),
+                            size = Size(barW, h),
+                            cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
+                        )
                     }
-                    drawRoundRect(
-                        color = barTint,
-                        topLeft = Offset(hr * slot + (slot - barW) / 2f, size.height - h),
-                        size = Size(barW, h),
-                        cornerRadius = CornerRadius(3.dp.toPx(), 3.dp.toPx())
-                    )
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))

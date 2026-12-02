@@ -1,10 +1,13 @@
 package com.example.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,11 +15,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DataUsage
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Download
@@ -29,9 +37,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -46,15 +52,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.ThemePreference
 import com.example.domain.model.VideoQualityPreset
 import com.example.tracking.network.DataUsageFormatter
+import com.example.ui.components.NeumorphicChip
+import com.example.ui.components.NeumorphicGlassCard
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.MeterAccentBlue
@@ -62,6 +72,7 @@ import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
 import com.example.ui.viewmodel.ScrollMeterUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     state: ScrollMeterUiState,
@@ -96,12 +107,17 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             item {
-                Text("Settings & Privacy", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    "Settings & Privacy",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold
+                )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Local-first configuration. Zero cloud accounts or remote tracking.",
@@ -112,8 +128,9 @@ fun SettingsScreen(
 
             // Floating Scroll Meter Controls
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                NeumorphicGlassCard(
+                    cornerRadius = 24.dp,
+                    accentGlow = if (state.overlayServiceRunning) MeterAccentBlue else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -131,7 +148,7 @@ fun SettingsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("Enable Floating Counter", style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    text = if (state.overlayServiceRunning) "Live overlay active • Drag to reposition"
+                                    text = if (state.overlayServiceRunning) "Live frosted glass pill active • Drag to reposition"
                                     else "Shows live count over supported apps",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -198,6 +215,7 @@ fun SettingsScreen(
 
                         OutlinedButton(
                             onClick = onResetOverlayPosition,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("settings_overlay_reset_pos_btn")
@@ -206,9 +224,13 @@ fun SettingsScreen(
                         }
 
                         Text("Show floating meter inside:", style = MaterialTheme.typography.labelLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             ShortVideoPlatform.entries.forEach { platform ->
-                                FilterChip(
+                                NeumorphicChip(
+                                    label = platform.displayName,
                                     selected = platform in state.settings.overlayVisiblePlatforms,
                                     onClick = {
                                         onToggleOverlayPlatform(
@@ -216,13 +238,17 @@ fun SettingsScreen(
                                             platform !in state.settings.overlayVisiblePlatforms
                                         )
                                     },
-                                    label = { Text(platform.displayName) }
+                                    accentColor = MeterAccentBlue
                                 )
                             }
                         }
 
                         if (state.settings.overlayTemporarilyHiddenUntil > System.currentTimeMillis()) {
-                            OutlinedButton(onClick = onUnhideOverlay, modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = onUnhideOverlay,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text("Show Temporarily Hidden Overlay Now")
                             }
                         }
@@ -232,8 +258,9 @@ fun SettingsScreen(
 
             // Optional Internet Data Meter Controls
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                NeumorphicGlassCard(
+                    cornerRadius = 24.dp,
+                    accentGlow = if (state.settings.dataUsageTrackingEnabled) AccentPurple else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -291,6 +318,7 @@ fun SettingsScreen(
                                 if (!state.permissions.usageAccessGranted) {
                                     OutlinedButton(
                                         onClick = onOpenPermissions,
+                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .testTag("settings_data_usage_grant_usage_btn")
@@ -303,12 +331,16 @@ fun SettingsScreen(
                                     text = "Fallback Bitrate Calibration (${state.settings.videoQualityPreset.subtitle})",
                                     style = MaterialTheme.typography.labelLarge
                                 )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     VideoQualityPreset.entries.forEach { preset ->
-                                        FilterChip(
+                                        NeumorphicChip(
+                                            label = preset.label,
                                             selected = state.settings.videoQualityPreset == preset,
                                             onClick = { onVideoQualityPresetChange(preset) },
-                                            label = { Text(preset.label) },
+                                            accentColor = AccentPurple,
                                             modifier = Modifier.testTag("settings_quality_chip_${preset.name.lowercase()}")
                                         )
                                     }
@@ -321,10 +353,7 @@ fun SettingsScreen(
 
             // Tracking & App Selection
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                NeumorphicGlassCard(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("Tracking & Monitored Apps", style = MaterialTheme.typography.titleMedium)
                         Row(
@@ -364,20 +393,21 @@ fun SettingsScreen(
                 }
             }
 
-            // Appearance Theme
+            // Appearance Theme (Alabaster Frost / Obsidian Frost)
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Appearance", style = MaterialTheme.typography.titleMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                NeumorphicGlassCard(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Glass Atmosphere", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
                             ThemePreference.entries.forEach { pref ->
-                                FilterChip(
+                                NeumorphicChip(
+                                    label = pref.label,
                                     selected = state.settings.themePreference == pref,
                                     onClick = { onThemeChange(pref) },
-                                    label = { Text(pref.label) },
+                                    accentColor = MeterAccentBlue,
                                     modifier = Modifier.testTag("theme_chip_${pref.name.lowercase()}")
                                 )
                             }
@@ -388,16 +418,18 @@ fun SettingsScreen(
 
             // Navigation Links to Feature Screens
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                NeumorphicGlassCard(cornerRadius = 24.dp, modifier = Modifier.fillMaxWidth()) {
                     Column {
                         SettingsNavRow(Icons.Filled.Security, CalmGreen, "Permissions & Privacy Status", "Manage Accessibility, Overlay, Usage Access", "settings_nav_permissions", onOpenPermissions)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsNavRow(Icons.Filled.Flag, MeterAccentBlue, "Daily Goals & Adaptive Reduction", "Configure global and per-app limits", "settings_nav_goals", onOpenGoals)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsNavRow(Icons.Filled.Shield, WarningAmber, "Reels/Shorts Blocking Rules", "Feed-only triggers & override settings", "settings_nav_blocking", onOpenBlocking)
-                        SettingsNavRow(Icons.Filled.EmojiEvents, WarningAmber, "Streaks & Achievements", "${state.unlockedAchievements.size} badges unlocked", "settings_nav_achievements", onOpenAchievements)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
+                        SettingsNavRow(Icons.Filled.EmojiEvents, WarningAmber, "Rank & Trophy Vault", "Lv ${state.gamification.level} • ${state.unlockedAchievements.size} badges unlocked", "settings_nav_achievements", onOpenAchievements)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsNavRow(Icons.Filled.Share, AccentPurple, "Share Card Studio", "Generate local wellbeing summary cards", "settings_nav_share", onOpenShareCard)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), modifier = Modifier.padding(horizontal = 16.dp))
                         SettingsNavRow(Icons.Filled.BugReport, MeterAccentBlue, "Detection Diagnostics Lab", "Inspect live signals, confidence & run tests", "settings_nav_diagnostics", onOpenDiagnostics)
                     }
                 }
@@ -405,14 +437,12 @@ fun SettingsScreen(
 
             // Privacy & Local Data Management
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                NeumorphicGlassCard(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("Local Data Ownership", style = MaterialTheme.typography.titleMedium)
                         OutlinedButton(
                             onClick = { onExportHistory(context) },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("settings_export_btn")
@@ -423,6 +453,7 @@ fun SettingsScreen(
                         }
                         OutlinedButton(
                             onClick = { showClearHistoryConfirm = true },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("settings_clear_history_btn")
@@ -431,9 +462,10 @@ fun SettingsScreen(
                         }
                         Button(
                             onClick = { showDeleteAllConfirm = true },
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.onSurface,
-                                contentColor = MaterialTheme.colorScheme.surface
+                                containerColor = RestrictedCoral.copy(alpha = 0.16f),
+                                contentColor = RestrictedCoral
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -441,7 +473,7 @@ fun SettingsScreen(
                         ) {
                             Icon(Icons.Filled.DeleteForever, contentDescription = null, tint = RestrictedCoral)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Delete All User Data")
+                            Text("Delete All User Data", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -476,8 +508,8 @@ fun SettingsScreen(
             confirmButton = {
                 Button(
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onSurface,
-                        contentColor = MaterialTheme.colorScheme.surface
+                        containerColor = RestrictedCoral,
+                        contentColor = Color.White
                     ),
                     onClick = {
                         onDeleteAllData()
@@ -509,15 +541,29 @@ private fun SettingsNavRow(
             .testTag(tag),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, contentDescription = title, tint = iconTint)
-        Spacer(modifier = Modifier.width(14.dp))
-        Column {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(iconTint.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = title, tint = iconTint, modifier = Modifier.size(19.dp))
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Icon(
+            imageVector = Icons.Filled.ChevronRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }

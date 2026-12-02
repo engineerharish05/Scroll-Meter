@@ -16,7 +16,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,14 +46,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -64,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -76,14 +73,22 @@ import com.example.R
 import com.example.data.database.entity.SessionEntity
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.VideoQualityPreset
+import com.example.domain.usecase.DailyQuestId
 import com.example.tracking.network.DataUsageFormatter
 import com.example.tracking.network.ShortVideoDataUsageCalculator
+import com.example.ui.components.DailyQuestsCard
+import com.example.ui.components.FocusLevelHudCard
 import com.example.ui.components.GoalAchievedAnimationBadge
+import com.example.ui.components.LuminousProgressBar
+import com.example.ui.components.NeumorphicGlassCard
+import com.example.ui.components.NeumorphicGlassIconButton
+import com.example.ui.components.NeumorphicWell
 import com.example.ui.components.SeparateStreakWidgetsRow
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.FacebookAccent
 import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.LocalNeumorphicGlassPalette
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
@@ -120,114 +125,149 @@ fun DashboardScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header
+            // Tactile Frosted Header
             item {
+                val palette = LocalNeumorphicGlassPalette.current
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(id = R.drawable.app_logo),
-                            contentDescription = "ScrollMeter logo",
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .size(44.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.glassSurfaceElevated)
                                 .border(
                                     width = 1.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                    shape = RoundedCornerShape(10.dp)
+                                    brush = Brush.linearGradient(listOf(palette.glassRimStart, palette.glassRimEnd)),
+                                    shape = RoundedCornerShape(14.dp)
                                 )
-                        )
+                                .padding(3.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.app_logo),
+                                contentDescription = "ScrollMeter logo",
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(RoundedCornerShape(11.dp))
+                            )
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
                                 text = "ScrollMeter",
-                                style = MaterialTheme.typography.headlineMedium
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Bold
                             )
-                            Text(
-                                text = when {
-                                    state.settings.trackingPaused -> "Tracking paused"
-                                    state.permissions.accessibilityServiceRunning -> "Accessibility Guard connected"
-                                    state.permissions.accessibilityEnabled -> "Accessibility Service enabled"
-                                    else -> "Accessibility check: disabled"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = if (state.permissions.accessibilityEnabled && !state.settings.trackingPaused) {
-                                    CalmGreen
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
+                            val isActive = state.permissions.accessibilityEnabled && !state.settings.trackingPaused
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (isActive) CalmGreen else WarningAmber)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = when {
+                                        state.settings.trackingPaused -> "Tracking paused"
+                                        state.permissions.accessibilityServiceRunning -> "Accessibility Guard live"
+                                        state.permissions.accessibilityEnabled -> "Accessibility enabled"
+                                        else -> "Detector setup needed"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isActive) CalmGreen else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NeumorphicGlassIconButton(
                             onClick = onOpenShareCard,
+                            icon = Icons.Filled.Share,
+                            contentDescription = "Share progress card",
+                            tint = AccentPurple,
                             modifier = Modifier.testTag("dashboard_share_btn")
-                        ) {
-                            Icon(
-                                Icons.Filled.Share,
-                                contentDescription = "Share progress card",
-                                tint = AccentPurple
-                            )
-                        }
-                        IconButton(
+                        )
+                        NeumorphicGlassIconButton(
                             onClick = onOpenDiagnostics,
+                            icon = Icons.Filled.BugReport,
+                            contentDescription = "Open Detection Diagnostics Lab",
+                            tint = MeterAccentBlue,
                             modifier = Modifier.testTag("dashboard_diagnostics_btn")
-                        ) {
-                            Icon(
-                                Icons.Filled.BugReport,
-                                contentDescription = "Open Detection Diagnostics Lab",
-                                tint = MeterAccentBlue
-                            )
-                        }
+                        )
                     }
                 }
+            }
+
+            // Gamified Focus Level & XP Bar HUD
+            item {
+                FocusLevelHudCard(
+                    gamification = state.gamification,
+                    onClick = onOpenAchievements
+                )
             }
 
             // Active Detox Banner (if running)
             if (state.activeDetox != null && state.detoxRemainingMillis > 0L) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+                    NeumorphicGlassCard(
+                        cornerRadius = 22.dp,
+                        accentGlow = CalmGreen,
+                        elevated = true,
+                        onClick = onOpenDetoxTab,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = onOpenDetoxTab)
                             .testTag("dashboard_active_detox_banner")
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                Icon(
-                                    Icons.Filled.SelfImprovement,
-                                    contentDescription = "Active Detox",
-                                    tint = CalmGreen
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(CalmGreen.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.SelfImprovement,
+                                        contentDescription = "Active Detox",
+                                        tint = CalmGreen
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text("Detox Session Active", style = MaterialTheme.typography.titleMedium)
                                     Text(
                                         "Short-video feeds paused • Tap to manage",
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onTertiaryContainer
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }
-                            Text(
-                                text = DateTimeUtils.formatCountdown(state.detoxRemainingMillis),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
-                                color = CalmGreen
-                            )
+                            NeumorphicWell(cornerRadius = 14.dp, accentBorder = CalmGreen) {
+                                Text(
+                                    text = DateTimeUtils.formatCountdown(state.detoxRemainingMillis),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                                    color = CalmGreen,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -236,25 +276,34 @@ fun DashboardScreen(
             // Permission setup callout when Accessibility or Overlay is not granted
             if (!state.permissions.allCoreGranted) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    NeumorphicGlassCard(
+                        cornerRadius = 22.dp,
+                        accentGlow = MeterAccentBlue,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    Icons.Filled.Security,
-                                    contentDescription = "Permissions",
-                                    tint = MeterAccentBlue
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(CircleShape)
+                                        .background(MeterAccentBlue.copy(alpha = 0.15f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Filled.Security,
+                                        contentDescription = "Permissions",
+                                        tint = MeterAccentBlue,
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
                                     text = "Activate Automatic Counting",
                                     style = MaterialTheme.typography.titleMedium
                                 )
                             }
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
                             Text(
                                 text = "Grant the scoped Accessibility Detector to count Instagram Reels, YouTube Shorts, and Facebook Reels locally. No private content is ever collected.",
                                 style = MaterialTheme.typography.bodyMedium,
@@ -264,12 +313,14 @@ fun DashboardScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(
                                     onClick = onOpenPermissions,
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.testTag("dashboard_setup_permissions_btn")
                                 ) {
                                     Text("Setup Permissions")
                                 }
                                 OutlinedButton(
                                     onClick = onOpenDiagnostics,
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier.testTag("dashboard_open_lab_btn")
                                 ) {
                                     Text("Diagnostics Lab")
@@ -280,7 +331,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Hero Daily Counter Gauge Card with smooth Goal Achieved animation
+            // Sculpted Hero Neumorphic Dial Card with Luminous Arc
             item {
                 HeroCounterCard(
                     todayTotal = todayTotal,
@@ -318,11 +369,26 @@ fun DashboardScreen(
                 )
             }
 
-            // Floating Counter Service Quick Toggle & Live Pill Preview
+            // Gamified Live Daily Quests Card
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                DailyQuestsCard(
+                    quests = state.gamification.dailyQuests,
+                    completedCount = state.gamification.completedDailyQuestCount,
+                    onQuestAction = { questId ->
+                        when (questId) {
+                            DailyQuestId.MINDFUL_CAP -> onClaimDailyGoal()
+                            DailyQuestId.FOCUS_BLOCK -> onOpenDetoxTab()
+                            DailyQuestId.STREAK_KEEPER -> onOpenAchievements()
+                        }
+                    }
+                )
+            }
+
+            // Floating Counter Service Quick Toggle
+            item {
+                NeumorphicGlassCard(
+                    cornerRadius = 22.dp,
+                    accentGlow = if (state.overlayServiceRunning) CalmGreen else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -337,21 +403,21 @@ fun DashboardScreen(
                                 text = "Floating Scroll Meter",
                                 style = MaterialTheme.typography.titleMedium
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = if (state.overlayServiceRunning) {
-                                    "Live overlay active over other apps • Drag to dock"
+                                    "Live frosted pill active over other apps • Drag to dock"
                                 } else if (!state.permissions.overlayGranted) {
                                     "Requires 'Display over other apps' permission"
                                 } else {
-                                    "Non-intrusive floating pill showing live scroll count"
+                                    "Non-intrusive frosted glass pill showing live scroll count"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (state.overlayServiceRunning) CalmGreen else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        androidx.compose.material3.Switch(
+                        Switch(
                             checked = state.settings.overlayEnabled && state.overlayServiceRunning,
                             onCheckedChange = onToggleOverlay,
                             modifier = Modifier.testTag("dashboard_overlay_switch")
@@ -362,9 +428,9 @@ fun DashboardScreen(
 
             // Optional Internet Data Meter Quick Toggle
             item {
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                NeumorphicGlassCard(
+                    cornerRadius = 22.dp,
+                    accentGlow = if (state.settings.dataUsageTrackingEnabled) AccentPurple else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -380,9 +446,9 @@ fun DashboardScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(AccentPurple.copy(alpha = 0.14f)),
+                                    .background(AccentPurple.copy(alpha = 0.16f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -400,10 +466,7 @@ fun DashboardScreen(
                                         style = MaterialTheme.typography.titleMedium
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        shape = RoundedCornerShape(999.dp)
-                                    ) {
+                                    NeumorphicWell(cornerRadius = 999.dp) {
                                         Text(
                                             text = "Optional",
                                             style = MaterialTheme.typography.labelSmall,
@@ -412,7 +475,7 @@ fun DashboardScreen(
                                         )
                                     }
                                 }
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = if (state.settings.dataUsageTrackingEnabled) {
                                         val sourceTag = if (state.isDataUsageOsMeasured) {
@@ -434,7 +497,7 @@ fun DashboardScreen(
                             }
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        androidx.compose.material3.Switch(
+                        Switch(
                             checked = state.settings.dataUsageTrackingEnabled,
                             onCheckedChange = onToggleDataUsageTracking,
                             modifier = Modifier.testTag("dashboard_data_usage_switch")
@@ -446,9 +509,8 @@ fun DashboardScreen(
             // Honest empty state when zero tracking data exists
             if (!hasAnyData) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+                    NeumorphicGlassCard(
+                        cornerRadius = 22.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -458,12 +520,12 @@ fun DashboardScreen(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "Your scroll journey starts today.",
+                                text = "Your focus journey starts today.",
                                 style = MaterialTheme.typography.titleLarge
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "ScrollMeter never fabricates sample numbers. Once you watch Reels or Shorts with the Feed Detector enabled—or run a validation check in the Diagnostics Lab—your real stats will appear here.",
+                                text = "ScrollMeter never fabricates sample numbers. Once you watch Reels or Shorts with the Feed Detector enabled—or run a validation check in the Diagnostics Lab—your real stats and XP will grow here.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -513,7 +575,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Quick Actions Grid
+            // Wellbeing Controls Grid
             item {
                 Text(
                     text = "Wellbeing Controls",
@@ -555,8 +617,8 @@ fun DashboardScreen(
                     QuickActionTile(
                         icon = Icons.Filled.EmojiEvents,
                         iconTint = WarningAmber,
-                        title = "Streaks & Badges",
-                        subtitle = "${state.unlockedAchievements.size}/10 unlocked",
+                        title = "Rank & Vault",
+                        subtitle = "Lv ${state.gamification.level} • ${state.unlockedAchievements.size}/10 badges",
                         tag = "dashboard_achievements_tile",
                         onClick = onOpenAchievements,
                         modifier = Modifier.weight(1f)
@@ -583,9 +645,9 @@ fun DashboardScreen(
 
             if (state.recentSessions.isEmpty()) {
                 item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                        shape = MaterialTheme.shapes.medium,
+                    NeumorphicWell(
+                        cornerRadius = 18.dp,
+                        contentAlignment = Alignment.CenterStart,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -626,6 +688,7 @@ private fun HeroCounterCard(
     todayDataBytes: Long,
     isDataUsageOsMeasured: Boolean
 ) {
+    val palette = LocalNeumorphicGlassPalette.current
     val targetArcColor = when {
         todayTotal > goal -> RestrictedCoral
         isTodayGoalAchieved -> CalmGreen
@@ -655,43 +718,78 @@ private fun HeroCounterCard(
             )
         }
     }
-    val trackColor = MaterialTheme.colorScheme.outlineVariant
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = MaterialTheme.shapes.large,
+    NeumorphicGlassCard(
+        cornerRadius = 28.dp,
+        accentGlow = if (isTodayGoalAchieved) CalmGreen else if (todayTotal > goal) RestrictedCoral else null,
+        elevated = true,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
+                .padding(horizontal = 20.dp, vertical = 22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // Sculpted Neumorphic Dial with Recessed Track & Luminous Glow Arc
             Box(
-                modifier = Modifier.size(190.dp),
+                modifier = Modifier.size(210.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeWidth = 14.dp.toPx()
-                    val diameter = size.minDimension - strokeWidth
-                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                    val arcSize = Size(diameter, diameter)
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    val outerRadius = size.minDimension / 2f - 4.dp.toPx()
 
-                    // Subtle expanding celebration ripple ring when goal is achieved (flat solid stroke)
+                    // Soft ambient luminous halo behind dial
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                arcColor.copy(alpha = if (palette.isDark) 0.16f else 0.11f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = outerRadius * 1.05f
+                        ),
+                        radius = outerRadius * 1.05f,
+                        center = center
+                    )
+
+                    // Outer embossed neumorphic dial platter
+                    drawCircle(
+                        color = palette.neuShadow.copy(alpha = if (palette.isDark) 0.45f else 0.22f),
+                        radius = outerRadius,
+                        center = Offset(center.x + 3.dp.toPx(), center.y + 4.dp.toPx())
+                    )
+                    drawCircle(
+                        color = palette.neuHighlight.copy(alpha = if (palette.isDark) 0.10f else 0.60f),
+                        radius = outerRadius,
+                        center = Offset(center.x - 2.dp.toPx(), center.y - 2.dp.toPx())
+                    )
+                    drawCircle(
+                        color = palette.glassWell.copy(alpha = if (palette.isDark) 0.92f else 0.80f),
+                        radius = outerRadius - 2.dp.toPx(),
+                        center = center
+                    )
+
+                    // Subtle expanding celebration ripple ring when goal is achieved
                     if (isTodayGoalAchieved && goalPulseRing.value in 0.01f..0.99f) {
-                        val pulseRadius = (diameter / 2f) * (0.92f + goalPulseRing.value * 0.16f)
+                        val pulseRadius = (outerRadius) * (0.90f + goalPulseRing.value * 0.14f)
                         drawCircle(
-                            color = CalmGreen.copy(alpha = (1f - goalPulseRing.value) * 0.5f),
+                            color = CalmGreen.copy(alpha = (1f - goalPulseRing.value) * 0.55f),
                             radius = pulseRadius,
-                            center = Offset(size.width / 2f, size.height / 2f),
+                            center = center,
                             style = Stroke(width = 3.dp.toPx())
                         )
                     }
 
+                    val strokeWidth = 14.dp.toPx()
+                    val diameter = size.minDimension - strokeWidth - 18.dp.toPx()
+                    val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                    val arcSize = Size(diameter, diameter)
+
+                    // Recessed arc groove
                     drawArc(
-                        color = trackColor,
+                        color = if (palette.isDark) Color(0xFF1C212C) else Color(0xFFD0D7E2),
                         startAngle = 140f,
                         sweepAngle = 260f,
                         useCenter = false,
@@ -699,14 +797,42 @@ private fun HeroCounterCard(
                         size = arcSize,
                         style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
                     )
-                    drawArc(
-                        color = arcColor,
-                        startAngle = 140f,
-                        sweepAngle = 260f * animatedProgress,
-                        useCenter = false,
-                        topLeft = topLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+
+                    // Luminous bloom halo under progress arc
+                    if (animatedProgress > 0.005f) {
+                        drawArc(
+                            color = arcColor.copy(alpha = if (palette.isDark) 0.30f else 0.22f),
+                            startAngle = 140f,
+                            sweepAngle = 260f * animatedProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth + 6.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        // Crisp luminous progress arc
+                        drawArc(
+                            color = arcColor,
+                            startAngle = 140f,
+                            sweepAngle = 260f * animatedProgress,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                        )
+                    }
+
+                    // Inner embossed glass disc
+                    val innerDiscRadius = diameter / 2f - strokeWidth * 0.85f
+                    drawCircle(
+                        color = palette.glassSurfaceElevated,
+                        radius = innerDiscRadius,
+                        center = center
+                    )
+                    drawCircle(
+                        brush = Brush.linearGradient(listOf(palette.glassRimStart, palette.glassRimEnd)),
+                        radius = innerDiscRadius,
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
                     )
                 }
 
@@ -719,7 +845,7 @@ private fun HeroCounterCard(
                     )
                     Text(
                         text = "of $goal daily goal",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (correctionTotal != 0) {
@@ -758,11 +884,11 @@ private fun HeroCounterCard(
                 enter = fadeIn(tween(220)) + expandVertically(),
                 exit = fadeOut(tween(180)) + shrinkVertically()
             ) {
-                Surface(
-                    color = AccentPurple.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(999.dp),
+                NeumorphicWell(
+                    cornerRadius = 999.dp,
+                    accentBorder = AccentPurple,
                     modifier = Modifier
-                        .padding(top = 6.dp)
+                        .padding(top = 8.dp)
                         .testTag("dashboard_hero_data_pill")
                 ) {
                     Row(
@@ -794,7 +920,7 @@ private fun HeroCounterCard(
                 exit = fadeOut(tween(180)) + shrinkVertically()
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     GoalAchievedAnimationBadge(
                         label = "Daily Goal Achieved",
                         pulseToken = goalAchievementPulseToken,
@@ -803,37 +929,40 @@ private fun HeroCounterCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatMiniPill(
+                StatMiniWell(
                     icon = Icons.Filled.Timer,
                     iconTint = MeterAccentBlue,
                     label = "Est. Time",
-                    value = DateTimeUtils.formatDurationShort(estSeconds)
+                    value = DateTimeUtils.formatDurationShort(estSeconds),
+                    modifier = Modifier.weight(1f)
                 )
-                StatMiniPill(
+                StatMiniWell(
                     icon = Icons.Filled.LocalFireDepartment,
                     iconTint = when {
                         todayTotal > goal -> RestrictedCoral
                         isTodayGoalAchieved -> CalmGreen
                         else -> WarningAmber
                     },
-                    label = "Goal Status",
+                    label = "Status",
                     value = when {
-                        todayTotal > goal -> "Over Limit"
+                        todayTotal > goal -> "Over"
                         isTodayGoalAchieved -> "Achieved"
                         else -> "On Track"
-                    }
+                    },
+                    modifier = Modifier.weight(1f)
                 )
-                StatMiniPill(
+                StatMiniWell(
                     icon = Icons.Filled.Flag,
                     iconTint = if (!hasYesterdayData || deltaYesterday <= 0) CalmGreen else RestrictedCoral,
-                    label = "vs Yesterday",
-                    value = if (!hasYesterdayData) "—" else if (deltaYesterday > 0) "+$deltaYesterday" else "$deltaYesterday"
+                    label = "vs Yest.",
+                    value = if (!hasYesterdayData) "—" else if (deltaYesterday > 0) "+$deltaYesterday" else "$deltaYesterday",
+                    modifier = Modifier.weight(1f)
                 )
             }
         }
@@ -841,28 +970,45 @@ private fun HeroCounterCard(
 }
 
 @Composable
-private fun StatMiniPill(icon: ImageVector, iconTint: Color, label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(14.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
+private fun StatMiniWell(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    NeumorphicWell(
+        cornerRadius = 16.dp,
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = iconTint,
+                    modifier = Modifier.size(13.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                text = value,
+                style = MaterialTheme.typography.labelLarge,
+                fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
         }
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold
-        )
     }
 }
 
@@ -877,9 +1023,9 @@ private fun PlatformMetricCard(
     modifier: Modifier = Modifier
 ) {
     val ratio = if (limit > 0) (count.toFloat() / limit.toFloat()).coerceIn(0f, 1f) else 0f
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    NeumorphicGlassCard(
+        cornerRadius = 20.dp,
+        accentGlow = if (count > 0) accent else null,
         modifier = modifier
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -891,25 +1037,23 @@ private fun PlatformMetricCard(
                         .background(accent)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(text = title, style = MaterialTheme.typography.labelSmall)
+                Text(text = title, style = MaterialTheme.typography.labelSmall, maxLines = 1)
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "$count",
                 style = MaterialTheme.typography.headlineMedium,
-                fontFamily = MaterialTheme.typography.displayLarge.fontFamily
+                fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                fontWeight = FontWeight.Bold
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            LinearProgressIndicator(
-                progress = { ratio },
-                color = accent,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(4.dp))
+            Spacer(modifier = Modifier.height(7.dp))
+            LuminousProgressBar(
+                progress = ratio,
+                accentColor = accent,
+                modifier = Modifier.fillMaxWidth(),
+                height = 5.dp
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = if (limit > 0) "Limit $limit" else "No cap",
                 style = MaterialTheme.typography.labelSmall,
@@ -938,12 +1082,10 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        modifier = modifier
-            .clickable(onClick = onClick)
-            .testTag(tag)
+    NeumorphicGlassCard(
+        cornerRadius = 20.dp,
+        onClick = onClick,
+        modifier = modifier.testTag(tag)
     ) {
         Row(
             modifier = Modifier.padding(14.dp),
@@ -951,9 +1093,9 @@ private fun QuickActionTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(iconTint.copy(alpha = 0.14f)),
+                    .background(iconTint.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -965,11 +1107,12 @@ private fun QuickActionTile(
             }
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                Text(text = title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
@@ -998,19 +1141,18 @@ private fun SessionRowCard(
         0L
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    NeumorphicGlassCard(
+        cornerRadius = 18.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
@@ -1023,27 +1165,23 @@ private fun SessionRowCard(
                         text = platform?.feedLabel ?: session.platform,
                         style = MaterialTheme.typography.titleMedium
                     )
+                    val durationSec = ((session.endTime - session.startTime).coerceAtLeast(1000L)) / 1000L
+                    val dataSuffix = if (showDataUsage) " • ${DataUsageFormatter.format(sessionBytes)}" else ""
                     Text(
-                        text = "${DateTimeUtils.formatTimeOfDay(session.startTime)} • ${DateTimeUtils.formatDurationShort(session.durationSeconds)}",
+                        text = "${DateTimeUtils.formatTimeOfDay(session.startTime)} • ${DateTimeUtils.formatDurationShort(durationSec)}$dataSuffix",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            Column(horizontalAlignment = Alignment.End) {
+            NeumorphicWell(cornerRadius = 12.dp, accentBorder = accent.copy(alpha = 0.65f)) {
                 Text(
-                    text = "${session.videoCount} videos",
+                    text = "${session.videoCount} vids",
                     style = MaterialTheme.typography.labelLarge,
-                    color = accent
+                    fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                    color = accent,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                 )
-                if (showDataUsage) {
-                    Text(
-                        text = DataUsageFormatter.format(sessionBytes),
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = AccentPurple
-                    )
-                }
             }
         }
     }

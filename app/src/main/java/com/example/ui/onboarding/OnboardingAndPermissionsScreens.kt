@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +15,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -33,18 +37,17 @@ import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,9 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,8 +66,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.PermissionStatusSnapshot
+import com.example.ui.components.NeumorphicGlassCard
+import com.example.ui.components.NeumorphicWell
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
+import com.example.ui.theme.LocalNeumorphicGlassPalette
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
@@ -82,6 +88,7 @@ fun OnboardingScreen(
     onFinished: () -> Unit,
     onSetupPermissions: () -> Unit
 ) {
+    val palette = LocalNeumorphicGlassPalette.current
     val pages = remember {
         listOf(
             OnboardingPage(
@@ -89,7 +96,7 @@ fun OnboardingScreen(
                 accentColor = MeterAccentBlue,
                 badge = "MINDFUL AWARENESS",
                 title = "Count every scroll",
-                body = "Screen time hides the habit. ScrollMeter counts individual Instagram Reels, YouTube Shorts, and Facebook Reels so you see your real scroll volume."
+                body = "Screen time hides the habit. ScrollMeter counts individual Instagram Reels, YouTube Shorts, and Facebook Reels while turning healthy focus into real XP and levels."
             ),
             OnboardingPage(
                 icon = Icons.Filled.Shield,
@@ -111,79 +118,108 @@ fun OnboardingScreen(
     var pageIndex by remember { mutableIntStateOf(0) }
     val current = pages[pageIndex]
 
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
-            contentAlignment = Alignment.Center
+                .widthIn(max = 560.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 560.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(palette.glassSurfaceElevated)
+                            .border(
+                                1.dp,
+                                Brush.linearGradient(listOf(palette.glassRimStart, palette.glassRimEnd)),
+                                RoundedCornerShape(11.dp)
+                            )
+                            .padding(2.dp)
+                    ) {
                         Image(
                             painter = painterResource(id = R.drawable.app_logo),
                             contentDescription = "ScrollMeter logo",
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "ScrollMeter",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(9.dp))
                         )
                     }
-                    TextButton(
-                        onClick = onFinished,
-                        modifier = Modifier.testTag("onboarding_skip_button")
-                    ) {
-                        Text("Skip")
-                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "ScrollMeter",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
+                TextButton(
+                    onClick = onFinished,
+                    modifier = Modifier.testTag("onboarding_skip_button")
+                ) {
+                    Text("Skip")
+                }
+            }
 
+            NeumorphicGlassCard(
+                cornerRadius = 30.dp,
+                accentGlow = current.accentColor,
+                elevated = true,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(horizontal = 8.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(96.dp)
-                            .clip(CircleShape)
-                            .background(current.accentColor.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
+                    NeumorphicWell(
+                        cornerRadius = 999.dp,
+                        accentBorder = current.accentColor,
+                        modifier = Modifier.size(104.dp)
                     ) {
-                        Icon(
-                            imageVector = current.icon,
-                            contentDescription = current.title,
-                            tint = current.accentColor,
-                            modifier = Modifier.size(44.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(CircleShape)
+                                .background(current.accentColor.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = current.icon,
+                                contentDescription = current.title,
+                                tint = current.accentColor,
+                                modifier = Modifier.size(44.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    NeumorphicWell(cornerRadius = 999.dp, accentBorder = current.accentColor) {
+                        Text(
+                            text = current.badge,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = current.accentColor,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    Text(
-                        text = current.badge,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = current.accentColor
-                    )
-
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = current.title,
@@ -191,7 +227,7 @@ fun OnboardingScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
                     Text(
                         text = current.body,
@@ -200,63 +236,74 @@ fun OnboardingScreen(
                         textAlign = TextAlign.Center
                     )
                 }
+            }
 
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        pages.indices.forEach { idx ->
-                            Box(
-                                modifier = Modifier
-                                    .size(width = if (idx == pageIndex) 24.dp else 8.dp, height = 8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (idx == pageIndex) current.accentColor
-                                        else MaterialTheme.colorScheme.outlineVariant
-                                    )
-                            )
-                        }
+                    pages.indices.forEach { idx ->
+                        Box(
+                            modifier = Modifier
+                                .size(width = if (idx == pageIndex) 26.dp else 8.dp, height = 8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (idx == pageIndex) current.accentColor
+                                    else MaterialTheme.colorScheme.outlineVariant
+                                )
+                        )
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(22.dp))
 
-                    if (pageIndex < pages.lastIndex) {
-                        Button(
-                            onClick = { pageIndex++ },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("onboarding_next_button")
-                        ) {
-                            Text("Continue")
-                        }
-                    } else {
-                        Button(
-                            onClick = {
-                                onFinished()
-                                onSetupPermissions()
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(52.dp)
-                                .testTag("onboarding_setup_permissions_button")
-                        ) {
-                            Text("Review Permissions")
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = onFinished,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                                .testTag("onboarding_explore_first_button")
-                        ) {
-                            Text("Explore Dashboard First")
-                        }
+                if (pageIndex < pages.lastIndex) {
+                    Button(
+                        onClick = { pageIndex++ },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = current.accentColor,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("onboarding_next_button")
+                    ) {
+                        Text("Continue", fontWeight = FontWeight.SemiBold)
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            onFinished()
+                            onSetupPermissions()
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = current.accentColor,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("onboarding_setup_permissions_button")
+                    ) {
+                        Text("Review Permissions", fontWeight = FontWeight.SemiBold)
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onFinished,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .testTag("onboarding_explore_first_button")
+                    ) {
+                        Text("Explore Dashboard First")
                     }
                 }
             }
@@ -281,9 +328,11 @@ fun PermissionSetupScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Permissions & Privacy") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("permissions_back_button")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -297,11 +346,12 @@ fun PermissionSetupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+            NeumorphicGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = CalmGreen,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -379,8 +429,9 @@ fun PermissionSetupScreen(
                 }
             )
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            NeumorphicWell(
+                cornerRadius = 20.dp,
+                contentAlignment = Alignment.CenterStart,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -401,6 +452,7 @@ fun PermissionSetupScreen(
 
             OutlinedButton(
                 onClick = onRefreshPermissions,
+                shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -408,6 +460,8 @@ fun PermissionSetupScreen(
             ) {
                 Text("Re-check Permission Status")
             }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
@@ -423,9 +477,9 @@ private fun PermissionCard(
     tag: String,
     onAction: () -> Unit
 ) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+    NeumorphicGlassCard(
+        cornerRadius = 22.dp,
+        accentGlow = if (granted) CalmGreen else null,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -435,11 +489,20 @@ private fun PermissionCard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = if (granted) CalmGreen else accentColor
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background((if (granted) CalmGreen else accentColor).copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = if (granted) CalmGreen else accentColor,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(text = title, style = MaterialTheme.typography.titleMedium)
                 }
@@ -468,18 +531,29 @@ private fun PermissionCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (granted) "ACTIVE" else "NOT ENABLED",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = if (granted) CalmGreen else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                NeumorphicWell(cornerRadius = 999.dp, accentBorder = if (granted) CalmGreen else null) {
+                    Text(
+                        text = if (granted) "ACTIVE" else "NOT ENABLED",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (granted) CalmGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
                 if (granted) {
-                    OutlinedButton(onClick = onAction, modifier = Modifier.testTag(tag)) {
+                    OutlinedButton(
+                        onClick = onAction,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag(tag)
+                    ) {
                         Text(actionLabel)
                     }
                 } else {
-                    Button(onClick = onAction, modifier = Modifier.testTag(tag)) {
+                    Button(
+                        onClick = onAction,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.testTag(tag)
+                    ) {
                         Text(actionLabel)
                     }
                 }

@@ -1,0 +1,156 @@
+name: Build ScrollMeter APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "APK build variant"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 36.1 & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager "platforms;android-36.1" || true
+
+      - name: Set up Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.3.1"
+
+      - name: Prepare environment & debug keystore
+        run: |
+          if [ ! -f .env ] && [ -f .env.example ]; then
+            cp .env.example .env
+          fi
+          if [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n' < debug.keystore.base64 | base64 -d > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Run JVM Unit Tests
+        run: |
+          gradle :app:testDebugUnitTest \
+            --tests "com.example.GamificationEngineTest" \
+            --tests "com.example.TransitionStateMachineTest" \
+            --tests "com.example.FeedClassificationTest" \
+            --tests "com.example.DeduplicationAndConcurrencyTest" \
+            --tests "com.example.LifecycleBlockerAndPrivacyTest" \
+            --tests "com.example.DetectionAndCountingEngineTest" \
+            --tests "com.example.SocialMediaForegroundGuardTest" \
+            --tests "com.example.DataUsageTrackerTest" \
+            --tests "com.example.WellbeingAndDateLogicTest" \
+            --tests "com.example.RoomAnalyticsEntitiesTest" \
+            --tests "com.example.FloatingOverlayLogicTest" \
+            --tests "com.example.ExampleUnitTest"
+
+      - name: Determine build variant
+        id: variant
+        env:
+          HAS_RELEASE_SECRETS: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+        run: |
+          REQUESTED="${{ inputs.build_type }}"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]] || [[ "${REQUESTED}" == "release" ]]; then
+            if [[ "${HAS_RELEASE_SECRETS}" == "true" ]]; then
+              echo "type=release" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::Release signing secrets (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD) are not set. Falling back to signed Debug APK."
+              echo "type=debug" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "type=debug" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Debug APK
+        if: steps.variant.outputs.type == 'debug'
+        run: |
+          gradle :app:assembleDebug
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apk/ScrollMeter-debug.apk
+
+      - name: Build Signed Release APK
+        if: steps.variant.outputs.type == 'release'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+        run: |
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 -d > "$KEYSTORE_PATH"
+          gradle :app:assembleRelease
+          rm -f "$KEYSTORE_PATH"
+          mkdir -p dist-apk
+          cp app/build/outputs/apk/release/app-release.apk dist-apk/ScrollMeter-release.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ScrollMeter-${{ steps.variant.outputs.type }}-apk
+          path: dist-apk/*.apk
+          retention-days: 30
+
+  publish-release:
+    name: Attach APK to GitHub Release
+    needs: build-apk
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built APK
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ScrollMeter-*-apk
+          path: dist-apk
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-apk/*.apk
+          generate_release_notes: true

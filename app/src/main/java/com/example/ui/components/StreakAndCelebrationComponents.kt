@@ -3,7 +3,6 @@ package com.example.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -46,10 +45,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,6 +63,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -82,6 +79,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AccentPurple
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.InstagramAccent
+import com.example.ui.theme.LocalNeumorphicGlassPalette
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
 import com.example.ui.theme.WarningAmber
@@ -94,7 +92,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Side-by-side dedicated streak count widgets for:
+ * Side-by-side dedicated Neumorphic Glass streak widgets for:
  * 1) Daily Goal Achievement Streak
  * 2) Detox Streak
  */
@@ -118,7 +116,7 @@ fun SeparateStreakWidgetsRow(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DailyGoalStreakWidget(
             currentStreak = goalCurrentStreak,
@@ -155,15 +153,12 @@ fun DailyGoalStreakWidget(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isTodayGoalAchieved -> CalmGreen
-            isOverDailyGoal -> RestrictedCoral.copy(alpha = 0.55f)
-            else -> MaterialTheme.colorScheme.outlineVariant
-        },
-        animationSpec = tween(durationMillis = 360),
-        label = "goal_widget_border"
-    )
+    val accentGlow = when {
+        isTodayGoalAchieved -> CalmGreen
+        isOverDailyGoal -> RestrictedCoral
+        currentStreak > 0 -> WarningAmber
+        else -> null
+    }
 
     val ringPulse = remember { Animatable(0f) }
     val scalePulse = remember { Animatable(1f) }
@@ -180,14 +175,11 @@ fun DailyGoalStreakWidget(
         }
     }
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier
-            .border(width = 1.dp, color = borderColor, shape = MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
-            .testTag("widget_goal_streak")
+    NeumorphicGlassCard(
+        cornerRadius = 22.dp,
+        accentGlow = accentGlow,
+        onClick = onClick,
+        modifier = modifier.testTag("widget_goal_streak")
     ) {
         Column(
             modifier = Modifier
@@ -195,50 +187,44 @@ fun DailyGoalStreakWidget(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier.size(34.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isTodayGoalAchieved && ringPulse.value in 0.01f..0.99f) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val radius = (size.minDimension / 2f) * (0.85f + ringPulse.value * 0.55f)
-                                drawCircle(
-                                    color = CalmGreen.copy(alpha = (1f - ringPulse.value) * 0.65f),
-                                    radius = radius,
-                                    style = Stroke(width = 2.dp.toPx())
-                                )
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .scale(scalePulse.value)
-                                .clip(CircleShape)
-                                .background(WarningAmber.copy(alpha = 0.15f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.LocalFireDepartment,
-                                contentDescription = "Daily goal streak",
-                                tint = WarningAmber,
-                                modifier = Modifier.size(18.dp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier.size(34.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isTodayGoalAchieved && ringPulse.value in 0.01f..0.99f) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val radius = (size.minDimension / 2f) * (0.85f + ringPulse.value * 0.55f)
+                            drawCircle(
+                                color = CalmGreen.copy(alpha = (1f - ringPulse.value) * 0.65f),
+                                radius = radius,
+                                style = Stroke(width = 2.dp.toPx())
                             )
                         }
                     }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Goal Streak",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .scale(scalePulse.value)
+                            .clip(CircleShape)
+                            .background(WarningAmber.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.LocalFireDepartment,
+                            contentDescription = "Daily goal streak",
+                            tint = WarningAmber,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Goal Streak",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
             }
 
             Row(
@@ -273,12 +259,11 @@ fun DailyGoalStreakWidget(
                     )
                 }
                 canClaimTodayGoal -> {
-                    Surface(
-                        color = CalmGreen.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(999.dp),
+                    NeumorphicWell(
+                        cornerRadius = 999.dp,
+                        accentBorder = CalmGreen,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(999.dp))
                             .clickable(onClick = onClaimTodayGoal)
                             .testTag("goal_streak_checkin_btn")
                     ) {
@@ -304,9 +289,9 @@ fun DailyGoalStreakWidget(
                     }
                 }
                 else -> {
-                    Surface(
-                        color = RestrictedCoral.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(999.dp),
+                    NeumorphicWell(
+                        cornerRadius = 999.dp,
+                        accentBorder = RestrictedCoral,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -343,20 +328,12 @@ fun DetoxStreakWidget(
         ),
         label = "detox_widget_progress"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (isTodayDetoxCompleted) CalmGreen else MaterialTheme.colorScheme.outlineVariant,
-        animationSpec = tween(durationMillis = 360),
-        label = "detox_widget_border"
-    )
 
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-        shape = MaterialTheme.shapes.large,
-        modifier = modifier
-            .border(width = 1.dp, color = borderColor, shape = MaterialTheme.shapes.large)
-            .clickable(onClick = onClick)
-            .testTag("widget_detox_streak")
+    NeumorphicGlassCard(
+        cornerRadius = 22.dp,
+        accentGlow = if (isTodayDetoxCompleted || currentStreak > 0) CalmGreen else null,
+        onClick = onClick,
+        modifier = modifier.testTag("widget_detox_streak")
     ) {
         Column(
             modifier = Modifier
@@ -369,7 +346,7 @@ fun DetoxStreakWidget(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
-                        .background(CalmGreen.copy(alpha = 0.15f)),
+                        .background(CalmGreen.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -419,15 +396,12 @@ fun DetoxStreakWidget(
                     compact = true
                 )
             } else {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        color = CalmGreen,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(4.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    LuminousProgressBar(
+                        progress = animatedProgress,
+                        accentColor = CalmGreen,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 6.dp
                     )
                     Text(
                         text = "Tap to start detox",
@@ -467,7 +441,7 @@ private fun AnimatedStreakNumber(
 
 /**
  * Smooth Goal Achieved animation pill with drawn Canvas checkmark stroke, spring bounce,
- * and expanding solid-stroke pulse ring (zero gradients).
+ * and luminous expanding pulse ring.
  */
 @Composable
 fun GoalAchievedAnimationBadge(
@@ -509,11 +483,11 @@ fun GoalAchievedAnimationBadge(
 
     val iconBoxSize: Dp = if (compact) 18.dp else 22.dp
     Surface(
-        color = CalmGreen.copy(alpha = 0.14f),
+        color = CalmGreen.copy(alpha = 0.16f),
         shape = RoundedCornerShape(999.dp),
         modifier = modifier
             .scale(scale.value)
-            .border(1.dp, CalmGreen.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+            .border(1.dp, CalmGreen.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
     ) {
         Row(
             modifier = Modifier.padding(
@@ -532,7 +506,6 @@ fun GoalAchievedAnimationBadge(
                     val cy = size.height / 2f
                     val baseRadius = size.minDimension / 2f
 
-                    // Expanding solid-stroke ripple ring
                     if (ringExpand.value in 0.02f..0.98f) {
                         drawCircle(
                             color = CalmGreen.copy(alpha = (1f - ringExpand.value) * 0.5f),
@@ -542,14 +515,12 @@ fun GoalAchievedAnimationBadge(
                         )
                     }
 
-                    // Solid circle background for checkmark
                     drawCircle(
                         color = CalmGreen,
                         radius = baseRadius * 0.88f,
                         center = Offset(cx, cy)
                     )
 
-                    // Animated checkmark path drawn cleanly in two segments
                     val p = checkProgress.value
                     val start = Offset(size.width * 0.27f, size.height * 0.52f)
                     val mid = Offset(size.width * 0.44f, size.height * 0.68f)
@@ -598,19 +569,19 @@ private data class CelebrationParticle(
     val speedFactor: Float,
     val sizeDp: Float,
     val color: Color,
-    val shapeType: Int, // 0 = circle, 1 = pill, 2 = diamond
+    val shapeType: Int,
     val spinDeg: Float
 )
 
 /**
- * Full-screen choreographed celebration overlay for Daily Goal Streak or Detox Streak updates.
- * Honors pure Black/White theme surfaces with zero gradients and crisp solid accent colors.
+ * Full-screen choreographed frosted-glass celebration overlay for Daily Goal Streak or Detox Streak updates.
  */
 @Composable
 fun FullScreenStreakCelebrationOverlay(
     event: StreakCelebrationEvent?,
     onDismiss: () -> Unit
 ) {
+    val palette = LocalNeumorphicGlassPalette.current
     AnimatedVisibility(
         visible = event != null,
         enter = fadeIn(animationSpec = tween(220)) + scaleIn(
@@ -633,7 +604,7 @@ fun FullScreenStreakCelebrationOverlay(
         var displayedStreak by remember(currentEvent.id) { mutableIntStateOf(currentEvent.previousStreak) }
 
         val particles = remember(currentEvent.id) {
-            val palette = listOf(
+            val paletteColors = listOf(
                 accentColor,
                 MeterAccentBlue,
                 CalmGreen,
@@ -647,7 +618,7 @@ fun FullScreenStreakCelebrationOverlay(
                     angleRad = angle,
                     speedFactor = 0.55f + ((index * 17) % 10) * 0.055f,
                     sizeDp = 6f + ((index * 13) % 7),
-                    color = palette[index % palette.size],
+                    color = paletteColors[index % paletteColors.size],
                     shapeType = index % 3,
                     spinDeg = if (index % 2 == 0) 180f else -180f
                 )
@@ -690,7 +661,7 @@ fun FullScreenStreakCelebrationOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background.copy(alpha = 0.96f))
+                .background(palette.scrim)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -700,18 +671,31 @@ fun FullScreenStreakCelebrationOverlay(
                 .testTag("fullscreen_streak_celebration"),
             contentAlignment = Alignment.Center
         ) {
-            // Full-screen geometric shockwaves + confetti burst Canvas (strictly flat solid shapes)
+            // Full-screen luminous shockwaves + confetti burst Canvas
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height * 0.40f)
                 val maxRadius = size.minDimension * 0.62f
                 val p = burstProgress.value
 
-                // 3 staggered expanding solid-stroke shockwave rings
+                // Ambient luminous aura behind the emblem
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.24f),
+                            Color.Transparent
+                        ),
+                        center = center,
+                        radius = maxRadius * 0.85f
+                    ),
+                    radius = maxRadius * 0.85f,
+                    center = center
+                )
+
                 for (wave in 0..2) {
                     val waveProgress = ((p - wave * 0.11f) / 0.72f).coerceIn(0f, 1f)
                     if (waveProgress in 0.01f..0.99f) {
                         val ringRadius = 42.dp.toPx() + maxRadius * waveProgress
-                        val ringAlpha = (1f - waveProgress) * (0.42f - wave * 0.1f)
+                        val ringAlpha = (1f - waveProgress) * (0.45f - wave * 0.1f)
                         drawCircle(
                             color = accentColor.copy(alpha = ringAlpha.coerceAtLeast(0f)),
                             radius = ringRadius,
@@ -721,7 +705,6 @@ fun FullScreenStreakCelebrationOverlay(
                     }
                 }
 
-                // Confetti burst particles with smooth deceleration + subtle gravity
                 val particleAlpha = if (p < 0.72f) 1f else ((1f - p) / 0.28f).coerceIn(0f, 1f)
                 if (particleAlpha > 0.01f) {
                     particles.forEach { particle ->
@@ -761,206 +744,212 @@ fun FullScreenStreakCelebrationOverlay(
                 }
             }
 
-            Column(
+            NeumorphicGlassCard(
+                cornerRadius = 32.dp,
+                accentGlow = accentColor,
+                elevated = true,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 460.dp)
-                    .padding(horizontal = 28.dp, vertical = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                    .widthIn(max = 420.dp)
+                    .padding(horizontal = 24.dp)
             ) {
-                // Streak type label chip
-                Surface(
-                    color = accentColor.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(999.dp),
+                Column(
                     modifier = Modifier
-                        .alpha(contentAlpha.value)
-                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Text(
-                        text = currentEvent.type.badgeLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // Central emblem with sweeping 360-degree progress ring
-                Box(
-                    modifier = Modifier
-                        .size(148.dp)
-                        .scale(emblemScale.value),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val trackColor = MaterialTheme.colorScheme.outlineVariant
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val stroke = 8.dp.toPx()
-                        val inset = stroke / 2f
-                        val arcSize = Size(size.width - stroke, size.height - stroke)
-                        drawArc(
-                            color = trackColor,
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            color = accentColor,
-                            startAngle = -90f,
-                            sweepAngle = ringSweep.value,
-                            useCenter = false,
-                            topLeft = Offset(inset, inset),
-                            size = arcSize,
-                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(112.dp)
-                            .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.14f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = emblemIcon,
-                            contentDescription = currentEvent.type.title,
-                            tint = accentColor,
-                            modifier = Modifier.size(56.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Animated slot transition from previous streak -> new streak
-                AnimatedContent(
-                    targetState = displayedStreak,
-                    transitionSpec = {
-                        (slideInVertically(
-                            animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioMediumBouncy,
-                                stiffness = Spring.StiffnessMediumLow
-                            )
-                        ) { it } + fadeIn(tween(260))) togetherWith
-                            (slideOutVertically(animationSpec = tween(220)) { -it } + fadeOut(tween(180)))
-                    },
-                    label = "fullscreen_streak_count_flip"
-                ) { count ->
-                    Text(
-                        text = "$count",
-                        style = MaterialTheme.typography.displayLarge.copy(fontSize = 68.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.testTag("streak_celebration_count")
-                    )
-                }
-
-                Text(
-                    text = if (currentEvent.newStreak == 1) "DAY STREAK" else "DAYS STREAK",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.6.sp,
-                    color = accentColor
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.alpha(contentAlpha.value)
-                ) {
-                    val delta = (currentEvent.newStreak - currentEvent.previousStreak).coerceAtLeast(1)
                     Surface(
-                        color = accentColor,
-                        shape = RoundedCornerShape(999.dp)
+                        color = accentColor.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .alpha(contentAlpha.value)
+                            .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(999.dp))
                     ) {
                         Text(
-                            text = "+$delta DAY",
+                            text = currentEvent.type.badgeLabel,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            color = accentColor,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
                         )
                     }
-                    if (currentEvent.isNewBest) {
-                        Surface(
-                            color = WarningAmber.copy(alpha = 0.16f),
-                            shape = RoundedCornerShape(999.dp),
-                            modifier = Modifier.border(
-                                1.dp,
-                                WarningAmber.copy(alpha = 0.55f),
-                                RoundedCornerShape(999.dp)
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // Sculpted glass emblem with sweeping 360-degree luminous ring
+                    Box(
+                        modifier = Modifier
+                            .size(144.dp)
+                            .scale(emblemScale.value),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val stroke = 8.dp.toPx()
+                            val inset = stroke / 2f
+                            val arcSize = Size(size.width - stroke, size.height - stroke)
+                            drawArc(
+                                color = palette.glassWell,
+                                startAngle = -90f,
+                                sweepAngle = 360f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
                             )
+                            drawArc(
+                                color = accentColor,
+                                startAngle = -90f,
+                                sweepAngle = ringSweep.value,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = arcSize,
+                                style = Stroke(width = stroke, cap = StrokeCap.Round)
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .size(108.dp)
+                                .clip(CircleShape)
+                                .background(accentColor.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+                            Icon(
+                                imageVector = emblemIcon,
+                                contentDescription = currentEvent.type.title,
+                                tint = accentColor,
+                                modifier = Modifier.size(54.dp)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    AnimatedContent(
+                        targetState = displayedStreak,
+                        transitionSpec = {
+                            (slideInVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            ) { it } + fadeIn(tween(260))) togetherWith
+                                (slideOutVertically(animationSpec = tween(220)) { -it } + fadeOut(tween(180)))
+                        },
+                        label = "fullscreen_streak_count_flip"
+                    ) { count ->
+                        Text(
+                            text = "$count",
+                            style = MaterialTheme.typography.displayLarge.copy(fontSize = 66.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.testTag("streak_celebration_count")
+                        )
+                    }
+
+                    Text(
+                        text = if (currentEvent.newStreak == 1) "DAY STREAK" else "DAYS STREAK",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.6.sp,
+                        color = accentColor
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.alpha(contentAlpha.value)
+                    ) {
+                        val delta = (currentEvent.newStreak - currentEvent.previousStreak).coerceAtLeast(1)
+                        Surface(
+                            color = accentColor,
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "+$delta DAY",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        if (currentEvent.isNewBest) {
+                            Surface(
+                                color = WarningAmber.copy(alpha = 0.18f),
+                                shape = RoundedCornerShape(999.dp),
+                                modifier = Modifier.border(
+                                    1.dp,
+                                    WarningAmber.copy(alpha = 0.55f),
+                                    RoundedCornerShape(999.dp)
+                                )
                             ) {
-                                Icon(
-                                    imageVector = Icons.Filled.EmojiEvents,
-                                    contentDescription = "New personal best",
-                                    tint = WarningAmber,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "NEW PERSONAL BEST",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = WarningAmber
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.EmojiEvents,
+                                        contentDescription = "New personal best",
+                                        tint = WarningAmber,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "NEW BEST",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = WarningAmber
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = currentEvent.subtitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.alpha(contentAlpha.value)
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Personal Best: ${currentEvent.longestStreak} ${if (currentEvent.longestStreak == 1) "day" else "days"}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.alpha(contentAlpha.value)
-                )
-
-                Spacer(modifier = Modifier.height(34.dp))
-
-                Button(
-                    onClick = onDismiss,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background
-                    ),
-                    shape = RoundedCornerShape(999.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(54.dp)
-                        .alpha(contentAlpha.value)
-                        .testTag("streak_celebration_continue_btn")
-                ) {
                     Text(
-                        text = "Keep Going",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        text = currentEvent.subtitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.alpha(contentAlpha.value)
                     )
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = "Personal Best: ${currentEvent.longestStreak} ${if (currentEvent.longestStreak == 1) "day" else "days"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.alpha(contentAlpha.value)
+                    )
+
+                    Spacer(modifier = Modifier.height(26.dp))
+
+                    Button(
+                        onClick = onDismiss,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = accentColor,
+                            contentColor = Color.White
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .alpha(contentAlpha.value)
+                            .testTag("streak_celebration_continue_btn")
+                    ) {
+                        Text(
+                            text = "Keep Going",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
                 }
             }
         }

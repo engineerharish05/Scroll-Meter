@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -17,6 +19,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.content.res.ResourcesCompat
+import com.example.R
 import com.example.domain.model.BlockDecision
 import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.ShortVideoPlatform
@@ -26,7 +30,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
- * Displays a calm, non-punitive blocking overlay either:
+ * Displays a calm, frosted neumorphic glass pause overlay either:
  * 1) For feed-only Reels/Shorts restrictions (daily goal, detox, schedule, manual lock), or
  * 2) For the optional foreground social media anti-infinite-scroll guard.
  *
@@ -72,8 +76,15 @@ class BlockerOverlayManager(
         } else {
             ""
         }
+        val accentHex = when (decision.triggerType) {
+            BlockTriggerType.DETOX_SESSION -> "#10B981"
+            BlockTriggerType.SCHEDULED_BLOCK -> "#3B82F6"
+            BlockTriggerType.DAILY_LIMIT_REACHED -> "#F59E0B"
+            else -> "#EF4444"
+        }
         showOverlay(
             overlayKey = "feed:${platform.name}:${decision.triggerType?.name}",
+            accentHex = accentHex,
             badgeText = "${platform.feedLabel.uppercase()} PAUSED",
             titleText = "Take a mindful pause",
             reasonText = decision.reasonMessage,
@@ -103,6 +114,11 @@ class BlockerOverlayManager(
         } else {
             "Break the scroll loop"
         }
+        val accentHex = when {
+            isPreview -> "#3B82F6"
+            decision.triggerType == BlockTriggerType.FOREGROUND_APP_PAUSE -> "#F59E0B"
+            else -> "#8B5CF6"
+        }
         val statsLine = buildString {
             if (scrollBurstCount > 0) {
                 append("Continuous scrolls detected: $scrollBurstCount")
@@ -115,6 +131,7 @@ class BlockerOverlayManager(
         }
         showOverlay(
             overlayKey = "social:${app.name}:${decision.triggerType?.name}:$isPreview",
+            accentHex = accentHex,
             badgeText = badge,
             titleText = title,
             reasonText = decision.reasonMessage,
@@ -144,6 +161,7 @@ class BlockerOverlayManager(
 
     private fun showOverlay(
         overlayKey: String,
+        accentHex: String,
         badgeText: String,
         titleText: String,
         reasonText: String,
@@ -174,84 +192,134 @@ class BlockerOverlayManager(
 
             val dp = context.resources.displayMetrics.density
             val actionDispatched = AtomicBoolean(false)
+            val accentColor = Color.parseColor(accentHex)
+            val displayTypeface = runCatching {
+                ResourcesCompat.getFont(context, R.font.outfit)
+            }.getOrNull() ?: Typeface.DEFAULT_BOLD
+            val sansTypeface = runCatching {
+                ResourcesCompat.getFont(context, R.font.plus_jakarta_sans)
+            }.getOrNull() ?: Typeface.DEFAULT
+            val monoTypeface = runCatching {
+                ResourcesCompat.getFont(context, R.font.jetbrains_mono)
+            }.getOrNull() ?: Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
 
             val scrollContainer = ScrollView(context).apply {
                 isFillViewport = true
-                setBackgroundColor(Color.parseColor("#F0000000"))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(
+                        Color.parseColor("#EB090B10"),
+                        Color.parseColor("#F2050608")
+                    )
+                )
             }
 
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(
-                    (24 * dp).toInt(),
+                    (22 * dp).toInt(),
                     (48 * dp).toInt(),
-                    (24 * dp).toInt(),
+                    (22 * dp).toInt(),
                     (56 * dp).toInt()
                 )
             }
 
-            val maxCardWidthPx = (520 * dp).toInt()
+            val maxCardWidthPx = (500 * dp).toInt()
             val screenWidthPx = context.resources.displayMetrics.widthPixels
-            val cardWidthPx = minOf(maxCardWidthPx, (screenWidthPx - (48 * dp).toInt()).coerceAtLeast((260 * dp).toInt()))
+            val cardWidthPx = minOf(maxCardWidthPx, (screenWidthPx - (44 * dp).toInt()).coerceAtLeast((260 * dp).toInt()))
 
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                setPadding((24 * dp).toInt(), (28 * dp).toInt(), (24 * dp).toInt(), (28 * dp).toInt())
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#141414"))
-                    cornerRadius = 24 * dp
-                    setStroke((1.5f * dp).toInt(), Color.parseColor("#404040"))
-                }
+                elevation = 16f * dp
+                setPadding((24 * dp).toInt(), (28 * dp).toInt(), (24 * dp).toInt(), (26 * dp).toInt())
+                background = createFrostedGlassCardDrawable(dp, accentColor)
             }
 
+            // Luminous Glass Badge Pill
             val badge = TextView(context).apply {
                 text = badgeText
-                setTextColor(Color.parseColor("#B3B3B3"))
-                textSize = 12f
-                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                setTextColor(accentColor)
+                textSize = 11.5f
+                typeface = Typeface.create(monoTypeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
+                setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt())
+                background = GradientDrawable().apply {
+                    setColor(
+                        Color.argb(
+                            38,
+                            Color.red(accentColor),
+                            Color.green(accentColor),
+                            Color.blue(accentColor)
+                        )
+                    )
+                    setStroke(
+                        (1f * dp).toInt().coerceAtLeast(1),
+                        Color.argb(140, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+                    )
+                    cornerRadius = 999f * dp
+                }
             }
 
             val title = TextView(context).apply {
                 text = titleText
-                setTextColor(Color.WHITE)
-                textSize = 22f
-                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.parseColor("#F7F8FA"))
+                textSize = 24f
+                typeface = Typeface.create(displayTypeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
-                setPadding(0, (12 * dp).toInt(), 0, (8 * dp).toInt())
+                setPadding(0, (16 * dp).toInt(), 0, (8 * dp).toInt())
             }
 
             val reason = TextView(context).apply {
                 text = reasonText
-                setTextColor(Color.parseColor("#E5E5E5"))
+                setTextColor(Color.parseColor("#D4DAE6"))
                 textSize = 15f
+                typeface = sansTypeface
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, (16 * dp).toInt())
             }
             reasonTextView = reason
 
+            // Debossed Neumorphic Stats Well
             val stats = TextView(context).apply {
                 text = statsText
-                setTextColor(Color.parseColor("#A3A3A3"))
-                textSize = 13f
+                setTextColor(Color.parseColor("#9AA4B5"))
+                textSize = 12.5f
+                typeface = monoTypeface
                 gravity = Gravity.CENTER
-                setPadding(0, 0, 0, (24 * dp).toInt())
+                setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (12 * dp).toInt())
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#CC0A0C12"))
+                    setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#24FFFFFF"))
+                    cornerRadius = 16f * dp
+                }
             }
             statsTextView = stats
 
             val primaryButton = Button(context).apply {
                 text = primaryButtonText
                 contentDescription = primaryButtonText
-                setTextColor(Color.parseColor("#0A0A0A"))
-                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                typeface = Typeface.create(displayTypeface, Typeface.BOLD)
                 isAllCaps = false
-                background = GradientDrawable().apply {
-                    setColor(Color.WHITE)
-                    cornerRadius = 14 * dp
+                elevation = 8f * dp
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(
+                        accentColor,
+                        Color.argb(
+                            230,
+                            Color.red(accentColor),
+                            Color.green(accentColor),
+                            Color.blue(accentColor)
+                        )
+                    )
+                ).apply {
+                    cornerRadius = 16f * dp
                 }
-                minimumHeight = (48 * dp).toInt()
+                minimumHeight = (50 * dp).toInt()
                 setPadding((28 * dp).toInt(), 0, (28 * dp).toInt(), 0)
                 setOnClickListener {
                     if (actionDispatched.compareAndSet(false, true)) {
@@ -263,16 +331,34 @@ class BlockerOverlayManager(
             card.addView(badge)
             card.addView(title)
             card.addView(reason)
-            card.addView(stats)
-            card.addView(primaryButton)
+            card.addView(
+                stats,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = (22 * dp).toInt() }
+            )
+            card.addView(
+                primaryButton,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
 
             if (!secondaryButtonText.isNullOrBlank()) {
                 val overrideBtn = Button(context).apply {
                     text = secondaryButtonText
                     contentDescription = secondaryButtonText
-                    setTextColor(Color.parseColor("#B3B3B3"))
+                    setTextColor(Color.parseColor("#C2C9D6"))
+                    textSize = 13.5f
+                    typeface = sansTypeface
                     isAllCaps = false
-                    setBackgroundColor(Color.TRANSPARENT)
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#18FFFFFF"))
+                        setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor("#2EFFFFFF"))
+                        cornerRadius = 16f * dp
+                    }
                     minimumHeight = (48 * dp).toInt()
                     setOnClickListener {
                         if (actionDispatched.compareAndSet(false, true)) {
@@ -281,7 +367,7 @@ class BlockerOverlayManager(
                     }
                 }
                 val lp = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = (10 * dp).toInt() }
                 card.addView(overrideBtn, lp)
@@ -327,6 +413,31 @@ class BlockerOverlayManager(
                 overlayView = null
                 activeOverlayKey = null
             }
+        }
+    }
+
+    private fun createFrostedGlassCardDrawable(dp: Float, accentColor: Int): Drawable {
+        val rimColor = Color.argb(
+            135,
+            Color.red(accentColor),
+            Color.green(accentColor),
+            Color.blue(accentColor)
+        )
+        val base = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor("#F0191E29"), Color.parseColor("#F00E1118"))
+        ).apply {
+            cornerRadius = 28f * dp
+            setStroke((1.5f * dp).toInt().coerceAtLeast(1), rimColor)
+        }
+        val topSheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#20FFFFFF"), Color.TRANSPARENT)
+        ).apply {
+            cornerRadius = 28f * dp
+        }
+        return LayerDrawable(arrayOf(base, topSheen)).apply {
+            setLayerInset(1, (1 * dp).toInt(), (1 * dp).toInt(), (1 * dp).toInt(), (120 * dp).toInt())
         }
     }
 

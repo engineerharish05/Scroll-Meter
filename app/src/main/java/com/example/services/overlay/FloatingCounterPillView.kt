@@ -6,7 +6,9 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -31,11 +33,11 @@ data class FloatingCounterRenderState(
 )
 
 /**
- * Custom lightweight native Android View for the non-intrusive floating scroll counter.
- * Designed for low RAM and minimal draw overhead inside WindowManager overlays:
- * - Compact mode: slim pill with circular goal-progress ring + tabular counter + platform dot.
- * - Expanded mode: live progress header, status subtitle, and quick-action chips (Open, 15m Detox, Hide 10m).
- * - Subtle pulse animation whenever a new scroll interaction increments the count.
+ * Custom lightweight native Android View for the non-intrusive Frosted Glass Floating Scroll Meter.
+ * Styled with smoked obsidian glass, diagonal specular rim highlight, and luminous progress ring:
+ * - Compact mode: slim frosted pill with luminous goal-progress ring + tabular counter + platform dot.
+ * - Expanded mode: live progress header, status subtitle, and frosted quick-action capsules.
+ * - Subtle spring pulse animation whenever a new scroll interaction increments the count.
  */
 class FloatingCounterPillView(
     context: Context,
@@ -63,28 +65,29 @@ class FloatingCounterPillView(
     private val hideChip: TextView
 
     private var lastRenderedTotal: Int = -1
+    private var lastRenderedMode: OverlayMode? = null
 
     init {
         orientation = VERTICAL
-        elevation = 10f * dp
-        setPadding((10 * dp).toInt(), (7 * dp).toInt(), (12 * dp).toInt(), (7 * dp).toInt())
-        background = createPillDrawable("#EB0A0A0A", "#525252")
+        elevation = 14f * dp
+        setPadding((11 * dp).toInt(), (8 * dp).toInt(), (13 * dp).toInt(), (8 * dp).toInt())
+        background = createFrostedGlassPillDrawable("#E6191E29", "#E60C0F16", "#55FFFFFF")
 
-        // Top compact row: [Mini Progress Ring] [Count Text] [Platform Dot]
+        // Top compact row: [Luminous Mini Progress Ring] [Tabular Count] [Platform Dot]
         val headerRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
 
         ringGauge = MiniProgressRingView(context).apply {
-            layoutParams = LayoutParams((22 * dp).toInt(), (22 * dp).toInt()).apply {
+            layoutParams = LayoutParams((24 * dp).toInt(), (24 * dp).toInt()).apply {
                 marginEnd = (8 * dp).toInt()
             }
         }
 
         primaryCountView = TextView(context).apply {
             text = "0"
-            setTextColor(Color.WHITE)
+            setTextColor(Color.parseColor("#F7F8FA"))
             textSize = 13.5f
             typeface = Typeface.create(monoTypeface, Typeface.BOLD)
             includeFontPadding = false
@@ -92,8 +95,8 @@ class FloatingCounterPillView(
         }
 
         platformDotView = View(context).apply {
-            layoutParams = LayoutParams((7 * dp).toInt(), (7 * dp).toInt()).apply {
-                marginStart = (7 * dp).toInt()
+            layoutParams = LayoutParams((8 * dp).toInt(), (8 * dp).toInt()).apply {
+                marginStart = (8 * dp).toInt()
             }
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -107,16 +110,16 @@ class FloatingCounterPillView(
         headerRow.addView(platformDotView)
         addView(headerRow)
 
-        // Expandable details & non-intrusive quick actions
+        // Expandable details & tactile frosted quick actions
         expandedSection = LinearLayout(context).apply {
             orientation = VERTICAL
             visibility = GONE
-            setPadding(0, (5 * dp).toInt(), 0, 0)
+            setPadding(0, (6 * dp).toInt(), 0, 0)
         }
 
         subtitleView = TextView(context).apply {
             text = "ScrollMeter active"
-            setTextColor(Color.parseColor("#D4D4D4"))
+            setTextColor(Color.parseColor("#B8C0CE"))
             textSize = 11f
             typeface = sansTypeface
         }
@@ -124,19 +127,19 @@ class FloatingCounterPillView(
         val actionsRow = LinearLayout(context).apply {
             orientation = HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, (6 * dp).toInt(), 0, 0)
+            setPadding(0, (7 * dp).toInt(), 0, 0)
         }
 
-        val openChip = createActionChip("Dashboard", "#FFFFFF", "#0A0A0A") {
+        val openChip = createActionChip("Dashboard", "#F7F8FA", "#0A0B0E", "#FFFFFF") {
             onOpenDashboard()
         }
-        detoxChip = createActionChip("15m Detox", "#2E2E2E", "#FFFFFF") {
+        detoxChip = createActionChip("15m Detox", "#2A10B981", "#6EE7B7", "#6610B981") {
             onStartQuickDetox()
         }
-        hideChip = createActionChip("Hide 10m", "#222222", "#D4D4D4") {
+        hideChip = createActionChip("Hide 10m", "#26FFFFFF", "#E2E6EE", "#33FFFFFF") {
             onHideTemporarily()
         }
-        val collapseChip = createActionChip("−", "#1F1F1F", "#A3A3A3") {
+        val collapseChip = createActionChip("−", "#1AFFFFFF", "#B8C0CE", "#29FFFFFF") {
             onToggleExpanded()
         }
 
@@ -157,14 +160,17 @@ class FloatingCounterPillView(
             .coerceIn(0f, 1f)
 
         val palette = when (state.mode) {
-            OverlayMode.COMPACT -> PillPalette("#EB0A0A0A", "#383838", "#3B82F6")
-            OverlayMode.PROGRESS -> PillPalette("#F2121212", "#404040", "#3B82F6")
-            OverlayMode.WARNING -> PillPalette("#F2121212", "#F59E0B", "#F59E0B")
-            OverlayMode.DETOX -> PillPalette("#F2121212", "#10B981", "#10B981")
-            OverlayMode.BLOCKED -> PillPalette("#FA0A0A0A", "#EF4444", "#EF4444")
+            OverlayMode.COMPACT -> PillPalette("#E8181D27", "#E80C0F16", "#4AFFFFFF", "#3B82F6")
+            OverlayMode.PROGRESS -> PillPalette("#EE1A202C", "#EE0D1017", "#663B82F6", "#3B82F6")
+            OverlayMode.WARNING -> PillPalette("#EE1F1B14", "#EE100D09", "#99F59E0B", "#F59E0B")
+            OverlayMode.DETOX -> PillPalette("#EE11211B", "#EE0A130F", "#9910B981", "#10B981")
+            OverlayMode.BLOCKED -> PillPalette("#F5221215", "#F512090B", "#B3EF4444", "#EF4444")
         }
 
-        background = createPillDrawable(palette.bgHex, palette.borderHex)
+        if (lastRenderedMode != state.mode) {
+            background = createFrostedGlassPillDrawable(palette.bgStartHex, palette.bgEndHex, palette.borderHex)
+            lastRenderedMode = state.mode
+        }
         ringGauge.update(progress = progress, accentColor = Color.parseColor(palette.ringHex))
 
         // Platform indicator dot
@@ -239,6 +245,7 @@ class FloatingCounterPillView(
         label: String,
         bgHex: String,
         textHex: String,
+        strokeHex: String,
         onClick: () -> Unit
     ): TextView {
         return TextView(context).apply {
@@ -246,10 +253,11 @@ class FloatingCounterPillView(
             setTextColor(Color.parseColor(textHex))
             textSize = 10.5f
             typeface = Typeface.create(sansTypeface, Typeface.BOLD)
-            setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt())
+            setPadding((9 * dp).toInt(), (4.5f * dp).toInt(), (9 * dp).toInt(), (4.5f * dp).toInt())
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgHex))
-                cornerRadius = 10f * dp
+                setStroke((1f * dp).toInt().coerceAtLeast(1), Color.parseColor(strokeHex))
+                cornerRadius = 12f * dp
             }
             layoutParams = LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
                 marginEnd = (5 * dp).toInt()
@@ -258,24 +266,49 @@ class FloatingCounterPillView(
         }
     }
 
-    private fun createPillDrawable(fillHex: String, strokeHex: String): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(Color.parseColor(fillHex))
-            setStroke((1.25f * dp).toInt(), Color.parseColor(strokeHex))
-            cornerRadius = 20f * dp
+    private fun createFrostedGlassPillDrawable(
+        fillStartHex: String,
+        fillEndHex: String,
+        strokeHex: String
+    ): Drawable {
+        val baseLayer = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(Color.parseColor(fillStartHex), Color.parseColor(fillEndHex))
+        ).apply {
+            cornerRadius = 22f * dp
+            setStroke((1.25f * dp).toInt().coerceAtLeast(1), Color.parseColor(strokeHex))
+        }
+        val specularSheen = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#24FFFFFF"), Color.TRANSPARENT)
+        ).apply {
+            cornerRadius = 22f * dp
+        }
+        return LayerDrawable(arrayOf(baseLayer, specularSheen)).apply {
+            setLayerInset(1, (1 * dp).toInt(), (1 * dp).toInt(), (1 * dp).toInt(), (10 * dp).toInt())
         }
     }
 
     private data class PillPalette(
-        val bgHex: String,
+        val bgStartHex: String,
+        val bgEndHex: String,
         val borderHex: String,
         val ringHex: String
     )
 
     private class MiniProgressRingView(context: Context) : View(context) {
+        private val wellPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(120, 8, 10, 15)
+        }
         private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = Color.argb(60, 255, 255, 255)
+            color = Color.argb(55, 255, 255, 255)
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = Color.argb(70, 59, 130, 246)
             strokeCap = Paint.Cap.ROUND
         }
         private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -289,18 +322,29 @@ class FloatingCounterPillView(
         fun update(progress: Float, accentColor: Int) {
             this.progress = progress.coerceIn(0f, 1f)
             arcPaint.color = accentColor
+            glowPaint.color = Color.argb(
+                75,
+                Color.red(accentColor),
+                Color.green(accentColor),
+                Color.blue(accentColor)
+            )
             invalidate()
         }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
-            val stroke = (width * 0.16f).coerceAtLeast(3f)
+            val stroke = (width * 0.14f).coerceAtLeast(3f)
             trackPaint.strokeWidth = stroke
             arcPaint.strokeWidth = stroke
-            val pad = stroke / 2f + 1f
+            glowPaint.strokeWidth = stroke * 1.9f
+            val pad = stroke + 1.5f
             rect.set(pad, pad, width - pad, height - pad)
+            canvas.drawCircle(width / 2f, height / 2f, (width / 2f) - 1f, wellPaint)
             canvas.drawArc(rect, 0f, 360f, false, trackPaint)
-            canvas.drawArc(rect, -90f, 360f * progress, false, arcPaint)
+            if (progress > 0.01f) {
+                canvas.drawArc(rect, -90f, 360f * progress, false, glowPaint)
+                canvas.drawArc(rect, -90f, 360f * progress, false, arcPaint)
+            }
         }
     }
 }

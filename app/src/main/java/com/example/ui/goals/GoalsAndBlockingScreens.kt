@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,10 +27,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +37,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,13 +47,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.database.entity.BlockRuleEntity
 import com.example.domain.model.BlockTriggerType
 import com.example.domain.model.ForegroundBlockerMode
 import com.example.domain.model.ShortVideoPlatform
 import com.example.domain.model.SocialMediaApp
+import com.example.ui.components.NeumorphicChip
+import com.example.ui.components.NeumorphicGlassCard
+import com.example.ui.components.NeumorphicWell
 import com.example.ui.theme.CalmGreen
 import com.example.ui.theme.MeterAccentBlue
 import com.example.ui.theme.RestrictedCoral
@@ -93,9 +97,11 @@ fun GoalsScreen(
     val presets = listOf(50, 100, 150, 200)
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Daily Goals & Reduction") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("goals_back_btn")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -109,12 +115,13 @@ fun GoalsScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Global Daily Goal
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            NeumorphicGlassCard(
+                cornerRadius = 24.dp,
+                accentGlow = MeterAccentBlue,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -123,14 +130,16 @@ fun GoalsScreen(
                         text = "$globalGoal short videos / day",
                         style = MaterialTheme.typography.headlineMedium,
                         fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                        fontWeight = FontWeight.Bold,
                         color = MeterAccentBlue
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         presets.forEach { preset ->
-                            FilterChip(
+                            NeumorphicChip(
+                                label = "$preset",
                                 selected = globalGoal == preset,
                                 onClick = { globalGoal = preset },
-                                label = { Text("$preset") },
+                                accentColor = MeterAccentBlue,
                                 modifier = Modifier.testTag("goal_preset_$preset")
                             )
                         }
@@ -144,10 +153,7 @@ fun GoalsScreen(
             }
 
             // Per-App Caps
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            NeumorphicGlassCard(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Per-App Goals", style = MaterialTheme.typography.titleMedium)
                     GoalSliderRow("Instagram Reels", igGoal) { igGoal = it }
@@ -157,10 +163,7 @@ fun GoalsScreen(
             }
 
             // Warning Threshold
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            NeumorphicGlassCard(cornerRadius = 22.dp, modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Mindful Warning Threshold", style = MaterialTheme.typography.titleMedium)
                     Text(
@@ -177,8 +180,9 @@ fun GoalsScreen(
             }
 
             // Adaptive Gradual Reduction
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            NeumorphicGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = if (adaptiveEnabled) CalmGreen else null,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -213,11 +217,14 @@ fun GoalsScreen(
                         val w2 = (baseline - 2 * weeklyStep).coerceAtLeast(globalGoal)
                         val w3 = (baseline - 3 * weeklyStep).coerceAtLeast(globalGoal)
                         val w4 = (baseline - 4 * weeklyStep).coerceAtLeast(globalGoal)
-                        Text(
-                            text = "4-week gentle plan: Wk 1: $w1 → Wk 2: $w2 → Wk 3: $w3 → Wk 4: $w4 videos/day",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = CalmGreen
-                        )
+                        NeumorphicWell(cornerRadius = 14.dp, accentBorder = CalmGreen, modifier = Modifier.fillMaxWidth()) {
+                            Text(
+                                text = "4-week gentle plan: Wk 1: $w1 → Wk 2: $w2 → Wk 3: $w3 → Wk 4: $w4 videos/day",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = CalmGreen,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -246,6 +253,7 @@ fun GoalsScreen(
                     )
                     onBack()
                 },
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -274,7 +282,7 @@ private fun GoalSliderRow(
             Text(
                 text = "$value$suffix",
                 style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
+                color = MeterAccentBlue
             )
         }
         Slider(
@@ -312,9 +320,11 @@ fun BlockingConfigScreen(
     val fgState = state.foregroundSocialState
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = { Text("Social Guard & Blocking") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("blocking_back_btn")) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -336,13 +346,13 @@ fun BlockingConfigScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Live Accessibility Service & Foreground Detection Check Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            NeumorphicGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = if (a11yEnabled && overlayGranted) CalmGreen else WarningAmber,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("accessibility_check_card")
@@ -391,6 +401,7 @@ fun BlockingConfigScreen(
                             if (!a11yEnabled) {
                                 Button(
                                     onClick = onOpenAccessibilitySettings,
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("blocking_enable_a11y_btn")
@@ -401,6 +412,7 @@ fun BlockingConfigScreen(
                             if (!overlayGranted) {
                                 OutlinedButton(
                                     onClick = onOpenOverlaySettings,
+                                    shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("blocking_enable_overlay_btn")
@@ -414,9 +426,9 @@ fun BlockingConfigScreen(
             }
 
             // Optional Foreground Social Media Anti-Infinite-Scroll Guard
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+            NeumorphicGlassCard(
+                cornerRadius = 22.dp,
+                accentGlow = if (state.settings.foregroundBlockerEnabled) MeterAccentBlue else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("foreground_blocker_card")
@@ -436,7 +448,7 @@ fun BlockingConfigScreen(
                             Column {
                                 Text("Anti-Infinite-Scroll Overlay", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "Optional overlay that appears when a monitored social app stays in the foreground.",
+                                    text = "Optional frosted glass pause curtain when a monitored social app stays active.",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -453,13 +465,14 @@ fun BlockingConfigScreen(
                     Text("Trigger Mode", style = MaterialTheme.typography.labelLarge)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         ForegroundBlockerMode.entries.forEach { mode ->
-                            FilterChip(
+                            NeumorphicChip(
+                                label = mode.label,
                                 selected = state.settings.foregroundBlockerMode == mode,
                                 onClick = { onForegroundBlockerModeChange(mode) },
-                                label = { Text(mode.label) },
+                                accentColor = MeterAccentBlue,
                                 modifier = Modifier.testTag("fg_mode_${mode.name.lowercase()}")
                             )
                         }
@@ -495,14 +508,15 @@ fun BlockingConfigScreen(
                     Text("Monitored Social Media Apps", style = MaterialTheme.typography.labelLarge)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         SocialMediaApp.entries.forEach { app ->
                             val selected = app in state.settings.foregroundBlockerApps
-                            FilterChip(
+                            NeumorphicChip(
+                                label = app.displayName,
                                 selected = selected,
                                 onClick = { onToggleForegroundApp(app, !selected) },
-                                label = { Text(app.displayName) },
+                                accentColor = CalmGreen,
                                 modifier = Modifier.testTag("fg_app_${app.name.lowercase()}")
                             )
                         }
@@ -510,6 +524,7 @@ fun BlockingConfigScreen(
 
                     OutlinedButton(
                         onClick = onPreviewBlockingOverlay,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -528,8 +543,9 @@ fun BlockingConfigScreen(
             }
 
             // Honest technical disclosure card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+            NeumorphicGlassCard(
+                cornerRadius = 20.dp,
+                accentGlow = MeterAccentBlue,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
@@ -548,10 +564,7 @@ fun BlockingConfigScreen(
             }
 
             // Emergency Override Toggle
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
-            ) {
+            NeumorphicGlassCard(cornerRadius = 20.dp, modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -584,6 +597,7 @@ fun BlockingConfigScreen(
                 ShortVideoPlatform.entries.forEach { platform ->
                     OutlinedButton(
                         onClick = { onAddManualBlock(platform) },
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .weight(1f)
                             .testTag("manual_lock_${platform.name.lowercase()}")
@@ -596,8 +610,9 @@ fun BlockingConfigScreen(
             // Active Rules List
             Text("Configured Feed Block Rules", style = MaterialTheme.typography.titleMedium)
             state.blockRules.forEach { rule ->
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                NeumorphicGlassCard(
+                    cornerRadius = 20.dp,
+                    accentGlow = if (rule.enabled) CalmGreen else null,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(

@@ -13,6 +13,7 @@ import com.example.domain.usecase.DetectVideoTransitionUseCase
 import com.example.domain.usecase.EndDetoxUseCase
 import com.example.domain.usecase.EvaluateAchievementUseCase
 import com.example.domain.usecase.EvaluateDailyLimitUseCase
+import com.example.domain.usecase.EvaluateGamificationUseCase
 import com.example.domain.usecase.EvaluateStreakUseCase
 import com.example.domain.usecase.GenerateShareCardUseCase
 import com.example.domain.usecase.StartDetoxUseCase
@@ -56,6 +57,7 @@ class AppContainer(application: Application) {
     val endDetoxUseCase = EndDetoxUseCase(repository)
     val evaluateStreakUseCase = EvaluateStreakUseCase()
     val evaluateAchievementUseCase = EvaluateAchievementUseCase(repository)
+    val evaluateGamificationUseCase = EvaluateGamificationUseCase()
     val applyBlockRuleUseCase = ApplyBlockRuleUseCase()
     val generateShareCardUseCase = GenerateShareCardUseCase()
 
