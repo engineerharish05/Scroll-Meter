@@ -1,0 +1,66 @@
+name: Bug report
+description: Report a reproducible problem in Scroll Meter
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please avoid sharing private information, API keys, or signing credentials."
+  - type: input
+    id: app_version
+    attributes:
+      label: Scroll Meter version
+      placeholder: "e.g. 1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+      placeholder: "e.g. Realme C61"
+    validations:
+      required: true
+  - type: input
+    id: android
+    attributes:
+      label: Android version
+      placeholder: "e.g. Android 16"
+    validations:
+      required: true
+  - type: dropdown
+    id: affected_app
+    attributes:
+      label: Affected app
+      options:
+        - Instagram
+        - YouTube
+        - Facebook
+        - Scroll Meter itself
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Give a numbered, repeatable sequence.
+      placeholder: "1. Open ...\n2. Enable ...\n3. Observe ..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or screenshots (optional)
+      description: Redact personal data before posting.
