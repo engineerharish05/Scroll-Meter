@@ -13,7 +13,7 @@ import org.junit.Test
 
 class SocialMediaForegroundGuardTest {
 
-    private val ownPkg = "com.aistudio.scrollmeter.k7m4px"
+    private val ownPkg = "com.rishinnovations.scrollmeter"
 
     @Test
     fun detectsSocialMediaAppsInForeground_andClearsOnExitToNonSocialApp() {

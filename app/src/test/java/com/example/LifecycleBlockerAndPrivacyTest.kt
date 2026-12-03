@@ -287,7 +287,7 @@ class LifecycleBlockerAndPrivacyTest {
             isScrollEvent = false,
             timestampMillis = 1_000L,
             settings = settings,
-            ownPackageName = "com.aistudio.scrollmeter.k7m4px"
+            ownPackageName = "com.rishinnovations.scrollmeter"
         )
         assertFalse(bankEval.blockDecision.shouldBlock)
         assertEquals(null, bankEval.detectedSocialApp)
@@ -299,7 +299,7 @@ class LifecycleBlockerAndPrivacyTest {
             isScrollEvent = false,
             timestampMillis = 2_000L,
             settings = settings,
-            ownPackageName = "com.aistudio.scrollmeter.k7m4px"
+            ownPackageName = "com.rishinnovations.scrollmeter"
         )
         assertTrue(tiktokEval.blockDecision.shouldBlock)
         assertEquals(BlockTriggerType.FOREGROUND_APP_PAUSE, tiktokEval.blockDecision.triggerType)
@@ -313,7 +313,7 @@ class LifecycleBlockerAndPrivacyTest {
             isScrollEvent = false,
             timestampMillis = 3_000L,
             settings = snoozedSettings,
-            ownPackageName = "com.aistudio.scrollmeter.k7m4px"
+            ownPackageName = "com.rishinnovations.scrollmeter"
         )
         assertFalse(afterSnooze.blockDecision.shouldBlock)
     }

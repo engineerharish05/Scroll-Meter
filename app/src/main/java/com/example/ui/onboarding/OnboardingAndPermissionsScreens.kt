@@ -51,6 +51,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.domain.model.PermissionStatusSnapshot
+import com.example.ui.components.AccessibilityDisclosureDialog
 import com.example.ui.components.NeumorphicGlassCard
 import com.example.ui.components.NeumorphicWell
 import com.example.ui.theme.AccentPurple
@@ -326,6 +328,16 @@ fun PermissionSetupScreen(
     ) {
         onRefreshPermissions()
     }
+    var showA11yDisclosure by remember { mutableStateOf(false) }
+    if (showA11yDisclosure) {
+        AccessibilityDisclosureDialog(
+            onAgree = {
+                showA11yDisclosure = false
+                onOpenAccessibility()
+            },
+            onDismiss = { showA11yDisclosure = false }
+        )
+    }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -387,7 +399,9 @@ fun PermissionSetupScreen(
                 granted = permissions.accessibilityEnabled,
                 actionLabel = if (permissions.accessibilityEnabled) "Manage in Settings" else "Enable Service",
                 tag = "perm_accessibility_btn",
-                onAction = onOpenAccessibility
+                onAction = {
+                    if (permissions.accessibilityEnabled) onOpenAccessibility() else showA11yDisclosure = true
+                }
             )
 
             PermissionCard(

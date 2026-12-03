@@ -314,6 +314,16 @@ fun BlockingConfigScreen(
     onRefreshPermissions: () -> Unit,
     onBack: () -> Unit
 ) {
+    var showA11yDisclosure by remember { mutableStateOf(false) }
+    if (showA11yDisclosure) {
+        com.example.ui.components.AccessibilityDisclosureDialog(
+            onAgree = {
+                showA11yDisclosure = false
+                onOpenAccessibilitySettings()
+            },
+            onDismiss = { showA11yDisclosure = false }
+        )
+    }
     val a11yEnabled = state.permissions.accessibilityEnabled
     val a11yRunning = state.permissions.accessibilityServiceRunning
     val overlayGranted = state.permissions.overlayGranted
@@ -400,7 +410,7 @@ fun BlockingConfigScreen(
                         ) {
                             if (!a11yEnabled) {
                                 Button(
-                                    onClick = onOpenAccessibilitySettings,
+                                    onClick = { showA11yDisclosure = true },
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
                                         .weight(1f)
