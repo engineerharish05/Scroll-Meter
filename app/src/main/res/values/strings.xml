@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ScrollMeter</string>
+    <string name="service_description">Counts Reels and Shorts in Instagram and YouTube. Reads screen layout only. Does not save messages, captions or passwords. Nothing leaves your phone.</string>
+</resources>
