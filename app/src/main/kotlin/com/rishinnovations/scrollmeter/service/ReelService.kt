@@ -1,0 +1,324 @@
+package com.rishinnovations.scrollmeter.service
+
+import android.accessibilityservice.AccessibilityService
+import android.content.Intent
+import android.graphics.Rect
+import android.net.TrafficStats
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
+import com.rishinnovations.scrollmeter.data.Diagnostics
+import com.rishinnovations.scrollmeter.data.Repo
+import com.rishinnovations.scrollmeter.domain.Blocker
+import com.rishinnovations.scrollmeter.domain.Block
+import com.rishinnovations.scrollmeter.domain.CountDelta
+import com.rishinnovations.scrollmeter.domain.ReelCounter
+import com.rishinnovations.scrollmeter.domain.ScrollSample
+import com.rishinnovations.scrollmeter.domain.Target
+import com.rishinnovations.scrollmeter.domain.isFullScreen
+import com.rishinnovations.scrollmeter.widget.Widgets
+
+/**
+ * Events from Instagram and YouTube drive counting. While one of them is in front, a one second
+ * tick adds watch time and applies blocking. Nothing runs otherwise.
+ */
+class ReelService : AccessibilityService() {
+    private lateinit var repo: Repo
+    private lateinit var overlays: Overlays
+    private val handler = Handler(Looper.getMainLooper())
+    private val counters = mutableMapOf<Target, ReelCounter>()
+    private val seenIdLines = mutableSetOf<String>()
+
+    private var active: Target? = null
+    private var playerShown = false
+    private var lastLookMs = 0L
+    private var lastIdsMs = 0L
+    private var lastTickMs = 0L
+    private var lastBytes = -1L
+    private var lastBackMs = 0L
+    private var backTries = 0
+    private var ticking = false
+    private var lastWidgetMs = 0L
+
+    private val tick = object : Runnable {
+        override fun run() {
+            ticking = false
+            runCatching { onTick() }.onFailure { Diagnostics.add("tick error ${it.javaClass.simpleName}") }
+        }
+    }
+
+    override fun onServiceConnected() {
+        repo = Repo.get(this)
+        overlays = Overlays(this, repo.prefs)
+        Diagnostics.open(this)
+        Diagnostics.add("service connected")
+        repo.serviceSwitchedOn()
+        ServiceState.connected = true
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent) {
+        val target = Target.of(event.packageName?.toString()) ?: return
+        // An error here must never take the service down.
+        runCatching { handle(target, event) }
+            .onFailure { Diagnostics.add("event error ${it.javaClass.simpleName}") }
+    }
+
+    private fun handle(target: Target, event: AccessibilityEvent) {
+        Diagnostics.eventFrom(target)
+        if (!repo.prefs.watches(target)) return
+        if (active != target) {
+            active = target
+            playerShown = false
+            lastLookMs = 0
+            lastBytes = -1
+        }
+        val now = SystemClock.elapsedRealtime()
+        // Tree lookups cost battery, so look at most every LOOK_EVERY_MS.
+        if (now - lastLookMs >= LOOK_EVERY_MS) look(target, now)
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) onScroll(target, event, now)
+        schedule()
+    }
+
+    private fun counter(target: Target) = counters.getOrPut(target) { ReelCounter() }
+
+    private fun look(target: Target, now: Long) {
+        lastLookMs = now
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != target.packageName) return
+        val window = Rect().also(root::getBoundsInScreen)
+        val shown = target.playerIds.any { id ->
+            root.findAccessibilityNodeInfosByViewId(id).any { fills(it, window) }
+        }
+        if (playerShown != shown) Diagnostics.add("${target.name} player=$shown")
+        playerShown = shown
+        if (shown) {
+            Diagnostics.playerFound(target)
+            count(target, counter(target).onPlayerSeen(now))
+        } else {
+            counter(target).onPlayerGone(now)
+            logIds(target, root, now)
+        }
+    }
+
+    private fun onScroll(target: Target, event: AccessibilityEvent, now: Long) {
+        if (!playerShown) return
+        val source = event.source
+        val sourceId = source?.viewIdResourceName
+        // A comments sheet also scrolls. Accept only the player itself or a full screen list.
+        val fromPlayer = source == null || sourceId in target.playerIds ||
+            fills(source, Rect().also { rootInActiveWindow?.getBoundsInScreen(it) })
+        Diagnostics.add(
+            "${target.name} scroll src=${sourceId?.substringAfter(":id/")} from=${event.fromIndex} " +
+                "to=${event.toIndex} used=$fromPlayer",
+        )
+        if (fromPlayer) count(target, counter(target).onScroll(ScrollSample(now, event.fromIndex, event.toIndex)))
+    }
+
+    private fun count(target: Target, delta: CountDelta) {
+        if (delta.reels == 0 && delta.swipes == 0) return
+        repo.add(target, reels = delta.reels, swipes = delta.swipes)
+        repo.prefs.sessionReels += delta.reels
+        Diagnostics.add("${target.name} +reels=${delta.reels} +scrolls=${delta.swipes}")
+        refreshWidgets(force = false)
+        enforce(target)
+    }
+
+    private fun fills(node: AccessibilityNodeInfo, window: Rect): Boolean {
+        val bounds = Rect().also(node::getBoundsInScreen)
+        return isFullScreen(node.isVisibleToUser, bounds.height(), window.height())
+    }
+
+    private fun schedule() {
+        if (!ticking) {
+            ticking = true
+            handler.postDelayed(tick, TICK_MS)
+        }
+    }
+
+    private fun onTick() {
+        val target = active ?: return
+        val front = rootInActiveWindow?.packageName?.toString()
+        val screenOn = getSystemService(PowerManager::class.java).isInteractive
+        // Our own panel can briefly be the active window.
+        val stillThere = screenOn && (front == target.packageName || (front == packageName && overlays.panelShown))
+        if (!stillThere || !repo.prefs.watches(target)) return leave()
+
+        val now = SystemClock.elapsedRealtime()
+        if (front == target.packageName) look(target, now)
+        if (playerShown && !overlays.panelShown) {
+            val elapsed = now - lastTickMs
+            if (elapsed in 1..2_500) {
+                // An estimate: all data the phone received while the player was on screen.
+                val total = TrafficStats.getTotalRxBytes()
+                val bytes = if (lastBytes >= 0 && total >= lastBytes) total - lastBytes else 0
+                lastBytes = total
+                repo.add(target, seconds = 1, bytes = bytes)
+                repo.prefs.sessionSeenAt = System.currentTimeMillis()
+            } else {
+                lastBytes = TrafficStats.getTotalRxBytes()
+            }
+        } else {
+            lastBytes = -1
+        }
+        lastTickMs = now
+        enforce(target)
+        schedule()
+    }
+
+    private fun leave() {
+        active = null
+        playerShown = false
+        lastBytes = -1
+        backTries = 0
+        overlays.hideAll()
+        refreshWidgets(force = true)
+    }
+
+    private fun enforce(target: Target) {
+        val prefs = repo.prefs
+        val limits = prefs.limits
+        val now = System.currentTimeMillis()
+        // Five minutes away from the player ends a session.
+        if (prefs.sessionReels > 0 && prefs.sessionSeenAt > 0 && now - prefs.sessionSeenAt > SESSION_END_MS) {
+            prefs.sessionReels = 0
+        }
+        val usage = repo.todayUsage()
+        val decision = Blocker.decide(limits, usage, now, prefs.cooldownUntil)
+        prefs.cooldownUntil = decision.cooldownUntilMs
+        if (decision.sessionEnded) prefs.sessionReels = 0
+
+        val block = decision.block
+        if (block == null) {
+            overlays.hideCover()
+            overlays.hidePanel()
+            backTries = 0
+            if (playerShown) overlays.showCounter(usage.reels, limits.reels) else overlays.hideCounter()
+            return
+        }
+        if (playerShown || overlays.panelShown) Notifier.limitReached(this, block.reason)
+
+        val tab = if (limits.mode.covers) tabBounds(target) else null
+        if (tab != null) overlays.showCover(tab) else overlays.hideCover()
+
+        if (!playerShown) {
+            overlays.hidePanel()
+            overlays.hideCounter()
+            backTries = 0
+            return
+        }
+        overlays.hideCounter()
+        val elapsed = SystemClock.elapsedRealtime()
+        if (limits.mode.goesBack && backTries < MAX_BACK_TRIES) {
+            if (elapsed - lastBackMs >= BACK_EVERY_MS) {
+                lastBackMs = elapsed
+                backTries++
+                buzz()
+                Toast.makeText(this, block.reason.title, Toast.LENGTH_SHORT).show()
+                performGlobalAction(GLOBAL_ACTION_BACK)
+            }
+        } else {
+            // Cover mode, or Back did not leave the player.
+            if (!overlays.panelShown) buzz()
+            overlays.showPanel(block.reason.title, detail(block)) {
+                overlays.hidePanel()
+                backTries = 0
+                performGlobalAction(GLOBAL_ACTION_BACK)
+                handler.postDelayed({
+                    if (rootInActiveWindow?.packageName?.toString() == target.packageName) {
+                        lastLookMs = 0
+                        look(target, SystemClock.elapsedRealtime())
+                        if (playerShown) performGlobalAction(GLOBAL_ACTION_HOME)
+                    }
+                }, 700)
+            }
+        }
+    }
+
+    private fun detail(block: Block): String {
+        val until = block.untilMs ?: return "Until the daily reset, or until you change your limits."
+        val left = ((until - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+        return "Cooldown %02d:%02d".format(left / 60, left % 60)
+    }
+
+    /** The Reels or Shorts button in the app's bottom bar. */
+    private fun tabBounds(target: Target): Rect? {
+        val root = rootInActiveWindow ?: return null
+        if (root.packageName?.toString() != target.packageName) return null
+        val window = Rect().also(root::getBoundsInScreen)
+        val nodes = if (target == Target.INSTAGRAM) {
+            root.findAccessibilityNodeInfosByViewId("com.instagram.android:id/clips_tab")
+        } else {
+            root.findAccessibilityNodeInfosByText("Shorts")
+        }
+        for (node in nodes) {
+            var current: AccessibilityNodeInfo? = node
+            if (target == Target.YOUTUBE) {
+                var steps = 0
+                while (current != null && !current.isClickable && steps++ < 4) current = current.parent
+            }
+            val bounds = Rect().also { current?.getBoundsInScreen(it) }
+            val inBottomBar = bounds.top > window.top + window.height() * 0.82
+            val tabSized = bounds.width() in 1..window.width() / 2 && bounds.height() in 1..window.height() / 6
+            if (current?.isVisibleToUser == true && inBottomBar && tabSized) return bounds
+        }
+        return null
+    }
+
+    private fun buzz() {
+        if (!repo.prefs.haptics) return
+        getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+
+    private fun refreshWidgets(force: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (force || now - lastWidgetMs > WIDGET_EVERY_MS) {
+            lastWidgetMs = now
+            Widgets.refresh(this)
+            Notifier.checkBadges(this)
+        }
+    }
+
+    /** When the player is not found, record which view ids are on screen. Ids only, never text. */
+    private fun logIds(target: Target, root: AccessibilityNodeInfo, now: Long) {
+        if (now - lastIdsMs < IDS_EVERY_MS) return
+        lastIdsMs = now
+        val ids = LinkedHashSet<String>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        var visited = 0
+        while (queue.isNotEmpty() && visited < 500) {
+            val node = queue.removeFirst()
+            visited++
+            node.viewIdResourceName?.let { ids.add(it.substringAfter(":id/")) }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        val line = "${target.name} no player. nodes=$visited ids=${ids.joinToString(",")}"
+        if (seenIdLines.size < 20 && seenIdLines.add(line)) Diagnostics.add(line)
+    }
+
+    override fun onInterrupt() = Unit
+
+    override fun onUnbind(intent: Intent?): Boolean {
+        ServiceState.connected = false
+        handler.removeCallbacksAndMessages(null)
+        if (::overlays.isInitialized) overlays.hideAll()
+        // Unbind also happens on shutdown; only a real switch-off should end the streak record.
+        if (::repo.isInitialized && !ServiceState.switchedOn(this)) repo.serviceSwitchedOff()
+        return super.onUnbind(intent)
+    }
+
+    private companion object {
+        const val LOOK_EVERY_MS = 500L
+        const val IDS_EVERY_MS = 3_000L
+        const val TICK_MS = 1_000L
+        const val BACK_EVERY_MS = 1_500L
+        const val MAX_BACK_TRIES = 3
+        const val SESSION_END_MS = 5 * 60_000L
+        const val WIDGET_EVERY_MS = 30_000L
+    }
+}

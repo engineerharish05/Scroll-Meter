@@ -1,0 +1,235 @@
+package com.rishinnovations.scrollmeter.service
+
+import android.accessibilityservice.AccessibilityService
+import android.annotation.SuppressLint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewConfiguration
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.rishinnovations.scrollmeter.data.Prefs
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
+private const val INK = 0xFF010100.toInt()
+private const val CREAM = 0xFFF5EFDF.toInt()
+private const val ORANGE = 0xFFFF5206.toInt()
+
+/** The three windows the service draws: floating counter, tab cover and block panel. */
+class Overlays(private val service: AccessibilityService, private val prefs: Prefs) {
+    private val windows = service.getSystemService(WindowManager::class.java)
+    private val density get() = service.resources.displayMetrics.density
+    private fun dp(value: Int) = (value * density).roundToInt()
+
+    private var counter: TextView? = null
+    private var counterParams: WindowManager.LayoutParams? = null
+    private var cover: View? = null
+    private var coverParams: WindowManager.LayoutParams? = null
+    private var panel: LinearLayout? = null
+    private var panelTitle: TextView? = null
+    private var panelDetail: TextView? = null
+
+    private fun params(width: Int, height: Int) = WindowManager.LayoutParams(
+        width, height,
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+        PixelFormat.TRANSLUCENT,
+    ).apply {
+        gravity = Gravity.TOP or Gravity.START
+        // Use raw screen coordinates, the same ones accessibility bounds are given in.
+        fitInsetsTypes = 0
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    }
+
+    private fun box(color: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(8).toFloat()
+        setStroke(dp(3), INK)
+    }
+
+    private fun add(view: View, layout: WindowManager.LayoutParams): Boolean =
+        runCatching { windows.addView(view, layout) }.isSuccess
+
+    private fun remove(view: View?) {
+        if (view != null) runCatching { windows.removeView(view) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility", "SetTextI18n")
+    fun showCounter(count: Int, limit: Int) {
+        if (!prefs.floating) return hideCounter()
+        val screen = windows.currentWindowMetrics.bounds
+        val view = counter ?: TextView(service).apply {
+            gravity = Gravity.CENTER
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(INK)
+            val layout = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
+            layout.x = if (prefs.counterX >= 0) prefs.counterX else screen.width() - dp(90)
+            layout.y = if (prefs.counterY >= 0) prefs.counterY else dp(80)
+            setOnTouchListener(Drag(layout))
+            if (!add(this, layout)) return
+            counter = this
+            counterParams = layout
+        }
+        val size = prefs.counterSize.coerceIn(0, 2)
+        view.textSize = floatArrayOf(14f, 20f, 28f)[size]
+        view.setPadding(dp(10 + size * 3), dp(6 + size * 2), dp(10 + size * 3), dp(6 + size * 2))
+        view.background = box(if (count >= limit) ORANGE else CREAM)
+        view.alpha = prefs.counterOpacity.coerceIn(40, 100) / 100f
+        view.text = "$count / $limit"
+        view.contentDescription = "$count of $limit reels today"
+        // Keep it on screen after a rotation or a size change.
+        counterParams?.let { layout ->
+            val x = layout.x.coerceIn(0, (screen.width() - view.width).coerceAtLeast(0))
+            val y = layout.y.coerceIn(0, (screen.height() - view.height).coerceAtLeast(0))
+            if (view.width > 0 && (x != layout.x || y != layout.y)) {
+                layout.x = x
+                layout.y = y
+                windows.updateViewLayout(view, layout)
+            }
+        }
+    }
+
+    private inner class Drag(private val layout: WindowManager.LayoutParams) : View.OnTouchListener {
+        private var startX = 0
+        private var startY = 0
+        private var downX = 0f
+        private var downY = 0f
+        private var moved = false
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouch(view: View, event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    startX = layout.x
+                    startY = layout.y
+                    downX = event.rawX
+                    downY = event.rawY
+                    moved = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (abs(dx) + abs(dy) > ViewConfiguration.get(service).scaledTouchSlop) moved = true
+                    if (moved) {
+                        val screen = windows.currentWindowMetrics.bounds
+                        layout.x = (startX + dx).roundToInt().coerceIn(0, (screen.width() - view.width).coerceAtLeast(0))
+                        layout.y = (startY + dy).roundToInt().coerceIn(0, (screen.height() - view.height).coerceAtLeast(0))
+                        runCatching { windows.updateViewLayout(view, layout) }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (moved) {
+                    prefs.counterX = layout.x
+                    prefs.counterY = layout.y
+                }
+            }
+            return true
+        }
+    }
+
+    fun hideCounter() {
+        remove(counter)
+        counter = null
+        counterParams = null
+    }
+
+    /** Sits exactly over the Reels or Shorts tab and swallows taps on it. */
+    fun showCover(bounds: Rect) {
+        val layout = coverParams ?: params(bounds.width(), bounds.height())
+        val changed = layout.x != bounds.left || layout.y != bounds.top ||
+            layout.width != bounds.width() || layout.height != bounds.height()
+        layout.x = bounds.left
+        layout.y = bounds.top
+        layout.width = bounds.width()
+        layout.height = bounds.height()
+        val existing = cover
+        if (existing != null) {
+            if (changed) runCatching { windows.updateViewLayout(existing, layout) }
+            return
+        }
+        val view = TextView(service).apply {
+            text = "Blocked"
+            textSize = 10f
+            gravity = Gravity.CENTER
+            setTextColor(INK)
+            setTypeface(typeface, Typeface.BOLD)
+            background = box(ORANGE)
+            isClickable = true
+        }
+        if (add(view, layout)) {
+            cover = view
+            coverParams = layout
+        }
+    }
+
+    fun hideCover() {
+        remove(cover)
+        cover = null
+        coverParams = null
+    }
+
+    val panelShown get() = panel != null
+
+    fun showPanel(title: String, detail: String, onBack: () -> Unit) {
+        if (panel == null) {
+            val titleView = TextView(service).apply {
+                textSize = 26f
+                gravity = Gravity.CENTER
+                setTextColor(INK)
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            val detailView = TextView(service).apply {
+                textSize = 18f
+                gravity = Gravity.CENTER
+                setTextColor(INK)
+                setPadding(0, dp(12), 0, dp(24))
+            }
+            val button = Button(service).apply {
+                text = "Go back"
+                isAllCaps = false
+                textSize = 18f
+                setTextColor(INK)
+                setTypeface(typeface, Typeface.BOLD)
+                background = box(ORANGE)
+                minHeight = dp(56)
+                setOnClickListener { onBack() }
+            }
+            val view = LinearLayout(service).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(32), dp(48), dp(32), dp(48))
+                setBackgroundColor(CREAM)
+                isClickable = true
+                addView(titleView)
+                addView(detailView)
+                addView(button, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            // Leaves the system bars free, so Home and Back always work.
+            val layout = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            layout.fitInsetsTypes = android.view.WindowInsets.Type.systemBars()
+            if (!add(view, layout)) return
+            panel = view
+            panelTitle = titleView
+            panelDetail = detailView
+        }
+        panelTitle?.text = title
+        panelDetail?.text = detail
+    }
+
+    fun hidePanel() {
+        remove(panel)
+        panel = null
+    }
+
+    fun hideAll() {
+        hideCounter()
+        hideCover()
+        hidePanel()
+    }
+}
