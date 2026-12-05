@@ -3,14 +3,22 @@
 A digital wellbeing app for Android 14+ that counts Reels and Shorts. Native Kotlin and Jetpack Compose.
 No account, no internet permission, counts stay on the phone. Free and open source, GPL-3.0.
 
-## Status: Phase 0, detection test
+## What is in the app
 
-This build only proves that detection works: it counts reels and scrolls in Instagram and YouTube
-and keeps a log of view ids for tuning. Limits, blocking, streaks, rewards and widgets are not built yet.
+- Reel, Short and scroll counting in Instagram and YouTube, watch time and an estimate of data used
+- Analytics for day, week and month, with busiest hours
+- Daily, hourly and session limits with cooldown; cover the Reels or Shorts button, go back, or both
+- A draggable floating counter
+- Limit streaks, a calendar, six badges and shareable PNG or JPG cards
+- Two home screen widgets, CSV and JSON export, delete all data
+- Light, dark and system themes
+
+CI runs the unit tests, lint and screen tests on Android 14, 15 and 16 emulators. Detection depends on
+view ids inside Instagram and YouTube, which change with their updates and must be checked on real phones.
 
 ## Install the test APK
 
-1. Open the Actions tab, pick the latest "Build test APK" run and download `ScrollMeter-debug-apk`.
+1. Open the Actions tab, pick the latest "Build and test APK" run and download `ScrollMeter-debug-apk`.
 2. Unzip it and install `app-debug.apk`.
 3. If accessibility is greyed out: App info, three dots, Allow restricted settings.
 4. Turn on ScrollMeter in Accessibility settings.
