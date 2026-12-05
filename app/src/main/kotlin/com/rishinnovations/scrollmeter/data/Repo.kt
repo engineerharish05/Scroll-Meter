@@ -83,7 +83,7 @@ class Repo private constructor(private val context: Context) :
         db.execSQL(
             "UPDATE usage SET reels=reels+?, swipes=swipes+?, seconds=seconds+?, bytes=bytes+? " +
                 "WHERE day=? AND hour=? AND app=?",
-            arrayOf<Any>(reels, swipes, seconds, bytes) + args,
+            arrayOf<Any>(reels, swipes, seconds, bytes, *args),
         )
     }
 
