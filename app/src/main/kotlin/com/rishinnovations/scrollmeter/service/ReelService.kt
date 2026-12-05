@@ -1,6 +1,9 @@
 package com.rishinnovations.scrollmeter.service
 
 import android.accessibilityservice.AccessibilityService
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.content.Intent
 import android.graphics.Rect
 import android.net.TrafficStats
@@ -17,6 +20,7 @@ import com.rishinnovations.scrollmeter.data.Diagnostics
 import com.rishinnovations.scrollmeter.data.Repo
 import com.rishinnovations.scrollmeter.domain.Blocker
 import com.rishinnovations.scrollmeter.domain.Block
+import com.rishinnovations.scrollmeter.domain.BlockReason
 import com.rishinnovations.scrollmeter.domain.CountDelta
 import com.rishinnovations.scrollmeter.domain.ReelCounter
 import com.rishinnovations.scrollmeter.domain.ScrollSample
@@ -46,6 +50,18 @@ class ReelService : AccessibilityService() {
     private var ticking = false
     private var lastWidgetMs = 0L
 
+    private var watchedMs = 0L
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            runCatching {
+                repo.touchDay()
+                Widgets.refresh(context)
+                Notifier.checkBadges(context)
+            }
+        }
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             ticking = false
@@ -58,8 +74,11 @@ class ReelService : AccessibilityService() {
         overlays = Overlays(this, repo.prefs)
         Diagnostics.open(this)
         Diagnostics.add("service connected")
-        repo.serviceSwitchedOn()
         ServiceState.connected = true
+        repo.touchDay()
+        // Each unlock proves the service is alive that day, even if neither app gets opened.
+        val filter = IntentFilter(Intent.ACTION_USER_PRESENT).apply { addAction(Intent.ACTION_SCREEN_ON) }
+        registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -73,6 +92,9 @@ class ReelService : AccessibilityService() {
         Diagnostics.eventFrom(target)
         if (!repo.prefs.watches(target)) return
         if (active != target) {
+            // Ignore an app that is only in picture-in-picture or the other half of the screen.
+            if (rootInActiveWindow?.packageName?.toString() != target.packageName) return
+            if (active != null) leave()
             active = target
             playerShown = false
             lastLookMs = 0
@@ -122,11 +144,28 @@ class ReelService : AccessibilityService() {
 
     private fun count(target: Target, delta: CountDelta) {
         if (delta.reels == 0 && delta.swipes == 0) return
-        repo.add(target, reels = delta.reels, swipes = delta.swipes)
-        repo.prefs.sessionReels += delta.reels
-        Diagnostics.add("${target.name} +reels=${delta.reels} +scrolls=${delta.swipes}")
-        refreshWidgets(force = false)
+        endStaleSession()
+        // An entry that gets blocked was never watched, so it must not count against the day.
+        if (!blocked()) {
+            repo.add(target, reels = delta.reels, swipes = delta.swipes)
+            repo.prefs.sessionReels += delta.reels
+            repo.prefs.sessionSeenAt = System.currentTimeMillis()
+            Diagnostics.add("${target.name} +reels=${delta.reels} +scrolls=${delta.swipes}")
+            refreshWidgets(force = false)
+        }
         enforce(target)
+    }
+
+    private fun blocked() = Blocker.decide(
+        repo.prefs.limits, repo.todayUsage(), System.currentTimeMillis(), repo.prefs.cooldownUntil,
+    ).block != null
+
+    /** Five minutes away from the player ends a session. */
+    private fun endStaleSession() {
+        val prefs = repo.prefs
+        if (prefs.sessionReels > 0 && System.currentTimeMillis() - prefs.sessionSeenAt > SESSION_END_MS) {
+            prefs.sessionReels = 0
+        }
     }
 
     private fun fills(node: AccessibilityNodeInfo, window: Rect): Boolean {
@@ -151,14 +190,17 @@ class ReelService : AccessibilityService() {
 
         val now = SystemClock.elapsedRealtime()
         if (front == target.packageName) look(target, now)
-        if (playerShown && !overlays.panelShown) {
+        if (playerShown && !overlays.panelShown && !blocked()) {
             val elapsed = now - lastTickMs
             if (elapsed in 1..2_500) {
                 // An estimate: all data the phone received while the player was on screen.
                 val total = TrafficStats.getTotalRxBytes()
                 val bytes = if (lastBytes >= 0 && total >= lastBytes) total - lastBytes else 0
                 lastBytes = total
-                repo.add(target, seconds = 1, bytes = bytes)
+                watchedMs += elapsed
+                val seconds = watchedMs / 1000
+                watchedMs %= 1000
+                repo.add(target, seconds = seconds, bytes = bytes)
                 repo.prefs.sessionSeenAt = System.currentTimeMillis()
             } else {
                 lastBytes = TrafficStats.getTotalRxBytes()
@@ -177,6 +219,7 @@ class ReelService : AccessibilityService() {
         lastBytes = -1
         backTries = 0
         overlays.hideAll()
+        Diagnostics.save()
         refreshWidgets(force = true)
     }
 
@@ -184,10 +227,7 @@ class ReelService : AccessibilityService() {
         val prefs = repo.prefs
         val limits = prefs.limits
         val now = System.currentTimeMillis()
-        // Five minutes away from the player ends a session.
-        if (prefs.sessionReels > 0 && prefs.sessionSeenAt > 0 && now - prefs.sessionSeenAt > SESSION_END_MS) {
-            prefs.sessionReels = 0
-        }
+        endStaleSession()
         val usage = repo.todayUsage()
         val decision = Blocker.decide(limits, usage, now, prefs.cooldownUntil)
         prefs.cooldownUntil = decision.cooldownUntilMs
@@ -241,9 +281,17 @@ class ReelService : AccessibilityService() {
     }
 
     private fun detail(block: Block): String {
-        val until = block.untilMs ?: return "Until the daily reset, or until you change your limits."
-        val left = ((until - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-        return "Cooldown %02d:%02d".format(left / 60, left % 60)
+        val until = block.untilMs
+        if (until != null) {
+            val left = ((until - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
+            return "Cooldown %02d:%02d".format(left / 60, left % 60)
+        }
+        return when (block.reason) {
+            BlockReason.HOURLY -> "Opens again at the next hour."
+            BlockReason.SESSION -> "Opens again after five minutes away."
+            BlockReason.ALWAYS -> "Until you change this in Limits."
+            else -> "Until the daily reset, or until you change your limits."
+        }
     }
 
     /** The Reels or Shorts button in the app's bottom bar. */
@@ -286,7 +334,7 @@ class ReelService : AccessibilityService() {
 
     /** When the player is not found, record which view ids are on screen. Ids only, never text. */
     private fun logIds(target: Target, root: AccessibilityNodeInfo, now: Long) {
-        if (now - lastIdsMs < IDS_EVERY_MS) return
+        if (seenIdLines.size >= MAX_ID_LINES || now - lastIdsMs < IDS_EVERY_MS) return
         lastIdsMs = now
         val ids = LinkedHashSet<String>()
         val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
@@ -298,7 +346,7 @@ class ReelService : AccessibilityService() {
             for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
         }
         val line = "${target.name} no player. nodes=$visited ids=${ids.joinToString(",")}"
-        if (seenIdLines.size < 20 && seenIdLines.add(line)) Diagnostics.add(line)
+        if (seenIdLines.add(line)) Diagnostics.add(line)
     }
 
     override fun onInterrupt() = Unit
@@ -306,15 +354,16 @@ class ReelService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean {
         ServiceState.connected = false
         handler.removeCallbacksAndMessages(null)
+        runCatching { unregisterReceiver(screenReceiver) }
         if (::overlays.isInitialized) overlays.hideAll()
-        // Unbind also happens on shutdown; only a real switch-off should end the streak record.
-        if (::repo.isInitialized && !ServiceState.switchedOn(this)) repo.serviceSwitchedOff()
+        Diagnostics.save()
         return super.onUnbind(intent)
     }
 
     private companion object {
         const val LOOK_EVERY_MS = 500L
-        const val IDS_EVERY_MS = 3_000L
+        const val IDS_EVERY_MS = 30_000L
+        const val MAX_ID_LINES = 10
         const val TICK_MS = 1_000L
         const val BACK_EVERY_MS = 1_500L
         const val MAX_BACK_TRIES = 3

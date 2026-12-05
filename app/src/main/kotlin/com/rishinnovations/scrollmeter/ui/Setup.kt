@@ -2,6 +2,7 @@ package com.rishinnovations.scrollmeter.ui
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
@@ -98,23 +99,31 @@ fun ColumnScope.DisclosureScreen(repo: Repo, tick: Int, nav: Nav) {
 
 @Composable
 fun ColumnScope.FirstLimitsScreen(repo: Repo, nav: Nav) {
-    var limits by remember { mutableStateOf(repo.prefs.limits) }
+    val start = remember { repo.prefs.limits }
+    var reels by rememberSaveable { mutableIntStateOf(start.reels) }
+    var scrolls by rememberSaveable { mutableIntStateOf(start.scrolls) }
+    var minutes by rememberSaveable { mutableIntStateOf(start.minutes) }
+    val context = LocalContext.current
+    var notify by remember {
+        mutableStateOf(context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
     Label("Set your first limits", 28, bold = true)
     Label("You can change these any time in Limits.")
     Panel {
-        Stepper("Reels per day", "${limits.reels}", { limits = limits.copy(reels = (limits.reels - 5).coerceAtLeast(5)) }) {
-            limits = limits.copy(reels = (limits.reels + 5).coerceAtMost(500))
+        Stepper("Reels per day", "$reels", { reels = (reels - 5).coerceAtLeast(5) }) { reels = (reels + 5).coerceAtMost(500) }
+        Stepper("Scrolls per day", "$scrolls", { scrolls = (scrolls - 25).coerceAtLeast(25) }) {
+            scrolls = (scrolls + 25).coerceAtMost(3000)
         }
-        Stepper("Scrolls per day", "${limits.scrolls}", { limits = limits.copy(scrolls = (limits.scrolls - 25).coerceAtLeast(25)) }) {
-            limits = limits.copy(scrolls = (limits.scrolls + 25).coerceAtMost(3000))
-        }
-        Stepper("Minutes per day", "${limits.minutes}", { limits = limits.copy(minutes = (limits.minutes - 5).coerceAtLeast(5)) }) {
-            limits = limits.copy(minutes = (limits.minutes + 5).coerceAtMost(720))
+        Stepper("Minutes per day", "$minutes", { minutes = (minutes - 5).coerceAtLeast(5) }) {
+            minutes = (minutes + 5).coerceAtMost(720)
         }
     }
+    if (!notify) Press("Allow limit and badge notifications") { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
     Press("Save limits", fill = LocalPalette.current.accent) {
-        repo.prefs.limits = limits
+        repo.prefs.limits = repo.prefs.limits.copy(reels = reels, scrolls = scrolls, minutes = minutes)
         repo.applyLimitsToToday()
+        Widgets.refresh(context)
         nav.go(Screen.HOME)
     }
     Press("Skip for now") { nav.go(Screen.HOME) }
@@ -175,7 +184,7 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
                 Label("Daily reset time", bold = true)
                 val hours = listOf(0, 2, 4, 6)
                 Choices(listOf("12 am", "2 am", "4 am", "6 am"), hours.indexOf(prefs.resetMinutes / 60) + changes * 0, perRow = 2) {
-                    change { prefs.resetMinutes = hours[it] * 60; repo.applyLimitsToToday() }
+                    change { prefs.resetMinutes = hours[it] * 60; repo.applyLimitsToToday(); Widgets.refresh(context) }
                 }
             }
             Toggle("Haptics", prefs.haptics, changes) { change { prefs.haptics = it } }
@@ -197,7 +206,7 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
         2 -> {
             val on = remember(tick) { ServiceState.switchedOn(context) }
             val notify = remember(tick, changes) {
-                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             }
             val unrestricted = remember(tick) {
                 context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)

@@ -12,16 +12,39 @@ object Diagnostics {
     private const val LIMIT = 150
     private var prefs: SharedPreferences? = null
 
+    @Synchronized
     fun open(context: Context) {
+        if (prefs != null) return
         prefs = context.applicationContext.getSharedPreferences("log", Context.MODE_PRIVATE)
+        load()
     }
 
-    private fun lines(): List<String> = prefs?.getString("lines", null)?.split('\n').orEmpty()
+    private val lines = ArrayDeque<String>()
+    private var savedAt = 0L
 
+    private fun load() {
+        lines.clear()
+        prefs?.getString("lines", null)?.split('\n')?.let { lines.addAll(it) }
+    }
+
+    /** Kept in memory and written at most every few seconds, to spare the storage. */
     @Synchronized
     fun add(line: String) {
-        val kept = lines().takeLast(LIMIT - 1) + "${LocalTime.now().withNano(0)} $line"
-        prefs?.edit()?.putString("lines", kept.joinToString("\n"))?.apply()
+        lines.addLast("${LocalTime.now().withNano(0)} $line")
+        while (lines.size > LIMIT) lines.removeFirst()
+        if (System.currentTimeMillis() - savedAt > 10_000) save()
+    }
+
+    @Synchronized
+    fun save() {
+        savedAt = System.currentTimeMillis()
+        prefs?.edit()?.putString("lines", lines.joinToString("\n"))?.apply()
+    }
+
+    @Synchronized
+    fun clear() {
+        lines.clear()
+        prefs?.edit()?.clear()?.apply()
     }
 
     fun eventFrom(target: Target) {
@@ -45,5 +68,6 @@ object Diagnostics {
         return "Last signal ${ago}s ago, $player"
     }
 
-    fun text(): String = lines().joinToString("\n")
+    @Synchronized
+    fun text(): String = lines.joinToString("\n")
 }

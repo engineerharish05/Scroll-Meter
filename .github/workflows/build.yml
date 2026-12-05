@@ -19,8 +19,15 @@ jobs:
       # Keeps one test signing key between runs, so a new build installs over the old one.
       - uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: ~/test-key
+          key: test-keystore-v2
+      - name: Create the test signing key once
+        run: |
+          mkdir -p ~/test-key
+          test -f ~/test-key/debug.keystore || keytool -genkeypair -keystore ~/test-key/debug.keystore \
+            -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=ScrollMeter test"
+          echo "TEST_KEYSTORE=$HOME/test-key/debug.keystore" >> "$GITHUB_ENV"
       - name: Test, lint and build
         run: gradle :domain:test :app:assembleDebug :app:lintDebug --stacktrace
       - name: Check the APK asks for no internet access
@@ -47,6 +54,7 @@ jobs:
           - { api: 34, nav: threebutton, size: 720x1600, density: 320, font: "1.0" }
           - { api: 35, nav: gestural, size: 1080x2400, density: 420, font: "1.3" }
           - { api: 36, nav: gestural, size: 1600x2560, density: 320, font: "1.0" }
+          - { api: 35, nav: threebutton, size: 1280x720, density: 240, font: "2.0" }
     name: emulator api ${{ matrix.api }} ${{ matrix.nav }} ${{ matrix.size }}
     steps:
       - uses: actions/checkout@v4

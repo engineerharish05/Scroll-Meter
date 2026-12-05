@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -148,7 +149,7 @@ fun Stepper(label: String, value: String, onMinus: () -> Unit, onPlus: () -> Uni
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Label(label, 15, bold = true, modifier = Modifier.weight(1f))
         Press("-", Modifier.size(48.dp), description = "Lower $label", onClick = onMinus)
-        Label(value, 16, bold = true, center = true, modifier = Modifier.padding(horizontal = 4.dp).size(52.dp, 24.dp))
+        Label(value, 16, bold = true, center = true, modifier = Modifier.padding(horizontal = 4.dp).widthIn(min = 52.dp))
         Press("+", Modifier.size(48.dp), description = "Raise $label", onClick = onPlus)
     }
 }

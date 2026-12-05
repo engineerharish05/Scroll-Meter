@@ -58,6 +58,8 @@ class ReelCounter {
             seenIndex = to
         }
         if (indicesMove) return byIndex(sample)
+        // Remember where we are, so a later switch to index mode does not lose a swipe.
+        if (from >= 0 && from == to) settledIndex = to
 
         val newGesture = previousScroll == null || sample.timeMs - previousScroll >= GESTURE_GAP_MS
         return if (newGesture) CountDelta(reels = 1, swipes = 1) else CountDelta()

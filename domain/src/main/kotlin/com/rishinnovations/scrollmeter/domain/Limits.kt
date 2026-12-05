@@ -57,9 +57,9 @@ object Blocker {
             else -> null
         }
         if (daily != null) return Decision(Block(daily), cooldownUntilMs)
-        if (cooldownUntilMs > nowMs) {
-            return Decision(Block(BlockReason.COOLDOWN, cooldownUntilMs), cooldownUntilMs)
-        }
+        // Never longer than one cooldown from now, even if the phone clock was moved back.
+        val running = minOf(cooldownUntilMs, nowMs + limits.cooldownMinutes * 60_000L)
+        if (running > nowMs) return Decision(Block(BlockReason.COOLDOWN, running), running)
         val custom = when {
             limits.hourMinutes > 0 && usage.hourSeconds >= limits.hourMinutes * 60L -> BlockReason.HOURLY
             limits.sessionReels > 0 && usage.sessionReels >= limits.sessionReels -> BlockReason.SESSION

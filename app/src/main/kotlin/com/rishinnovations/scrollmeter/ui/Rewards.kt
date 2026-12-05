@@ -60,7 +60,7 @@ fun ColumnScope.RewardsScreen(repo: Repo, tick: Int) {
             Label("${scroll.current} days", 34, bold = true)
             Label("Best ${scroll.best}")
         }
-        Label("A day counts once it is over and you stayed within the limit.", 12)
+        Label("A day counts once it is over, the service ran that day and you stayed within the limit.", 12)
         Calendar(repo, records.associateBy { it.date })
         Press("Share streaks", fill = LocalPalette.current.accent) {
             share = CardContent(

@@ -8,6 +8,7 @@ import com.rishinnovations.scrollmeter.domain.DayRecord
 import com.rishinnovations.scrollmeter.domain.Streaks
 import com.rishinnovations.scrollmeter.domain.Target
 import com.rishinnovations.scrollmeter.domain.Usage
+import com.rishinnovations.scrollmeter.service.ServiceState
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -18,6 +19,10 @@ class Repo private constructor(private val context: Context) :
     SQLiteOpenHelper(context, "scrollmeter.db", null, 1) {
 
     val prefs = Prefs(context)
+
+    init {
+        setWriteAheadLoggingEnabled(true)
+    }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
@@ -31,29 +36,28 @@ class Repo private constructor(private val context: Context) :
 
     fun today(): LocalDate = Streaks.dayOf(LocalDateTime.now(), prefs.resetMinutes)
 
+    private var markedDay = Long.MIN_VALUE
+
     /**
-     * Marks today as tracked. Days since the last tracked one are filled in only when the
-     * service stayed switched on the whole time, so a quiet day still counts for streaks.
+     * Marks today as tracked, only while the service is really running. A day with no row breaks
+     * a streak, so time with the service off or killed never counts as staying within a limit.
      */
     @Synchronized
     fun touchDay() {
+        if (ServiceState.connected) markDay()
+    }
+
+    private fun markDay() {
         val today = today().toEpochDay()
+        if (today == markedDay) return
         val limits = prefs.limits
-        val db = writableDatabase
-        val last = db.rawQuery("SELECT MAX(day) FROM days", null).use {
-            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+        val row = ContentValues().apply {
+            put("day", today)
+            put("reel_limit", limits.reels)
+            put("scroll_limit", limits.scrolls)
         }
-        val since = prefs.raw.getLong("onSince", -1)
-        var from = today
-        if (last != null && since >= 0) from = maxOf(last + 1, since, today - 120).coerceAtMost(today)
-        for (day in from..today) {
-            val row = ContentValues().apply {
-                put("day", day)
-                put("reel_limit", limits.reels)
-                put("scroll_limit", limits.scrolls)
-            }
-            db.insertWithOnConflict("days", null, row, SQLiteDatabase.CONFLICT_IGNORE)
-        }
+        writableDatabase.insertWithOnConflict("days", null, row, SQLiteDatabase.CONFLICT_IGNORE)
+        markedDay = today
     }
 
     /** A changed limit applies to today as well. Earlier days keep the limit they had. */
@@ -67,24 +71,23 @@ class Repo private constructor(private val context: Context) :
         )
     }
 
-    fun serviceSwitchedOn() {
-        if (prefs.raw.getLong("onSince", -1) < 0) prefs.raw.edit().putLong("onSince", today().toEpochDay()).apply()
-        touchDay()
-    }
-
-    fun serviceSwitchedOff() = prefs.raw.edit().remove("onSince").apply()
-
     @Synchronized
     fun add(target: Target, reels: Int = 0, swipes: Int = 0, seconds: Long = 0, bytes: Long = 0) {
-        touchDay()
+        markDay()
         val args = arrayOf<Any>(today().toEpochDay(), LocalDateTime.now().hour, target.name)
         val db = writableDatabase
+        db.beginTransaction()
+        try {
         db.execSQL("INSERT OR IGNORE INTO usage(day,hour,app) VALUES(?,?,?)", args)
         db.execSQL(
             "UPDATE usage SET reels=reels+?, swipes=swipes+?, seconds=seconds+?, bytes=bytes+? " +
                 "WHERE day=? AND hour=? AND app=?",
             arrayOf<Any>(reels, swipes, seconds, bytes, *args),
         )
+        db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
 
     private fun totals(where: String, vararg args: String): AppTotals = readableDatabase.rawQuery(
@@ -143,14 +146,15 @@ class Repo private constructor(private val context: Context) :
     /** Counts, streaks, badges, limits and settings all go. The service state is kept. */
     @Synchronized
     fun deleteAll() {
+        Diagnostics.open(context)
         writableDatabase.execSQL("DELETE FROM usage")
         writableDatabase.execSQL("DELETE FROM days")
         val onboarded = prefs.onboarded
-        val on = prefs.raw.contains("onSince")
         prefs.raw.edit().clear().apply()
         prefs.onboarded = onboarded
-        if (on) serviceSwitchedOn()
-        context.getSharedPreferences("log", Context.MODE_PRIVATE).edit().clear().apply()
+        markedDay = Long.MIN_VALUE
+        touchDay()
+        Diagnostics.clear()
     }
 
     companion object {

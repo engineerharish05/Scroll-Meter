@@ -30,6 +30,11 @@ class RulesTest {
         assertNull(Blocker.decide(limits, Usage(), 700_000, first.cooldownUntilMs).block)
     }
 
+    @Test fun movingTheClockBackCannotStretchACooldown() = assertEquals(
+        limits.cooldownMinutes * 60_000L,
+        Blocker.decide(limits, Usage(), 0, 86_400_000).cooldownUntilMs,
+    )
+
     @Test fun zeroTurnsCustomLimitsOff() =
         assertNull(Blocker.decide(limits.copy(hourMinutes = 0, sessionReels = 0), Usage(hourSeconds = 999, sessionReels = 9), 0, 0).block)
 

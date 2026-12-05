@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,7 @@ import com.rishinnovations.scrollmeter.domain.BlockMode
 import com.rishinnovations.scrollmeter.domain.Limits
 import com.rishinnovations.scrollmeter.domain.Target
 import com.rishinnovations.scrollmeter.service.ServiceState
+import com.rishinnovations.scrollmeter.widget.Widgets
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -133,7 +135,8 @@ fun ColumnScope.AnalyticsScreen(repo: Repo, tick: Int) {
             listOf("Today, by time of day", "Last 7 days, per day", "Last 30 days, per 5 days")[range], 12,
         )
         val max = bars.maxOf { it.second }.coerceAtLeast(1)
-        Row(Modifier.fillMaxWidth().height(160.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        val chartHeight = 120.dp + (40 * LocalDensity.current.fontScale).dp
+        Row(Modifier.fillMaxWidth().height(chartHeight), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             bars.forEach { (label, v) ->
                 Column(
                     Modifier.weight(1f).fillMaxHeight().semantics { contentDescription = "$label: $v $word" },
@@ -191,10 +194,16 @@ fun ColumnScope.AnalyticsScreen(repo: Repo, tick: Int) {
 @Composable
 fun ColumnScope.LimitsScreen(repo: Repo) {
     var limits by remember { mutableStateOf(repo.prefs.limits) }
+    val context = LocalContext.current
     fun save(next: Limits) {
+        // A running cooldown ends only when the rules behind it are switched off.
+        if (next.mode == BlockMode.OFF || next.cooldownMinutes == 0 || (next.hourMinutes == 0 && next.sessionReels == 0)) {
+            repo.prefs.cooldownUntil = 0
+        }
         limits = next
         repo.prefs.limits = next
         repo.applyLimitsToToday()
+        Widgets.refresh(context)
     }
     fun off(v: Int) = if (v == 0) "Off" else v.toString()
 
@@ -227,7 +236,6 @@ fun ColumnScope.LimitsScreen(repo: Repo) {
     Panel {
         Label("Blocking mode", 16, bold = true)
         Choices(BlockMode.entries.map { it.label }, limits.mode.ordinal, perRow = 2) {
-            repo.prefs.cooldownUntil = 0
             save(limits.copy(mode = BlockMode.entries[it]))
         }
         if (limits.mode == BlockMode.OFF) {

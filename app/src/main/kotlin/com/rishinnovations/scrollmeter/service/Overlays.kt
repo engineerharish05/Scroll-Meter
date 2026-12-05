@@ -13,6 +13,7 @@ import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import com.rishinnovations.scrollmeter.data.Prefs
 import kotlin.math.abs
@@ -32,7 +33,7 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
     private var counterParams: WindowManager.LayoutParams? = null
     private var cover: View? = null
     private var coverParams: WindowManager.LayoutParams? = null
-    private var panel: LinearLayout? = null
+    private var panel: View? = null
     private var panelTitle: TextView? = null
     private var panelDetail: TextView? = null
 
@@ -200,15 +201,20 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
                 minHeight = dp(56)
                 setOnClickListener { onBack() }
             }
-            val view = LinearLayout(service).apply {
+            val column = LinearLayout(service).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(dp(32), dp(48), dp(32), dp(48))
-                setBackgroundColor(CREAM)
-                isClickable = true
+                setPadding(dp(24), dp(16), dp(24), dp(16))
                 addView(titleView)
                 addView(detailView)
                 addView(button, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            // Scrolls on short screens and large fonts, so Go back can always be reached.
+            val view = ScrollView(service).apply {
+                isFillViewport = true
+                setBackgroundColor(CREAM)
+                isClickable = true
+                addView(column)
             }
             // Leaves the system bars free, so Home and Back always work.
             val layout = params(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)

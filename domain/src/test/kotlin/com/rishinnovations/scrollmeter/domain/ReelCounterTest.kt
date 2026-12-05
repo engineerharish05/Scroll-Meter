@@ -9,6 +9,12 @@ class ReelCounterTest {
     private fun counter() = ReelCounter()
     private fun scroll(t: Long, from: Int, to: Int) = ScrollSample(t, from, to)
 
+    @Test fun settledOnlyEventsCountEverySwipe() {
+        val c = counter().apply { onPlayerSeen(0) }
+        val total = listOf(scroll(1_000, 1, 1), scroll(3_000, 2, 2), scroll(5_000, 3, 3)).sumOf { c.onScroll(it).swipes }
+        assertEquals(3, total)
+    }
+
     @Test fun enteringThePlayerCountsOneReel() {
         val c = counter()
         assertEquals(CountDelta(reels = 1), c.onPlayerSeen(0))
