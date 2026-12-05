@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReelCounterTest {
-    private fun counter() = ReelCounter(screenHeightPx = 2000)
-    private fun scroll(t: Long, from: Int, to: Int, dy: Int = 0) = ScrollSample(t, from, to, dy)
+    private fun counter() = ReelCounter()
+    private fun scroll(t: Long, from: Int, to: Int) = ScrollSample(t, from, to)
 
     @Test fun enteringThePlayerCountsOneReel() {
         val c = counter()
@@ -24,17 +24,21 @@ class ReelCounterTest {
 
     @Test fun springingBackToTheSameVideoCountsNothing() {
         val c = counter().apply { onPlayerSeen(0) }
-        val total = listOf(scroll(100, 0, 0), scroll(120, 0, 1), scroll(140, 0, 0))
+        val total = listOf(scroll(100, 0, 1), scroll(120, 0, 1), scroll(140, 0, 0))
             .sumOf { c.onScroll(it).swipes }
         assertEquals(0, total)
     }
 
-    @Test fun distanceIsUsedWhenThereAreNoIndices() {
+    @Test fun withoutIndicesEachBurstCountsOnce() {
         val c = counter().apply { onPlayerSeen(0) }
-        assertEquals(0, c.onScroll(scroll(100, -1, -1, 600)).swipes)
-        assertEquals(1, c.onScroll(scroll(150, -1, -1, 600)).swipes)
-        assertEquals(0, c.onScroll(scroll(300, -1, -1, 1200)).swipes)
-        assertEquals(1, c.onScroll(scroll(1500, -1, -1, 1200)).swipes)
+        val total = listOf(100L, 150L, 200L, 3_000L, 3_050L, 6_000L).sumOf { c.onScroll(scroll(it, -1, -1)).swipes }
+        assertEquals(3, total)
+    }
+
+    @Test fun indicesThatNeverChangeStillCountSwipes() {
+        val c = counter().apply { onPlayerSeen(0) }
+        val total = listOf(100L, 150L, 3_000L, 6_000L).sumOf { c.onScroll(scroll(it, 0, 0)).swipes }
+        assertEquals(3, total)
     }
 
     @Test fun flickerDoesNotStartANewSession() {

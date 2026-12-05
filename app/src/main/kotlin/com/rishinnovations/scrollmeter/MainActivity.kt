@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Diagnostics.open(this)
         setContent { Screen() }
     }
 
@@ -79,7 +80,7 @@ class MainActivity : ComponentActivity() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("ScrollMeter", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("Phase 0 detection test", color = Ink)
+            Text("Phase 0 detection test, build 0.1.1", color = Ink)
 
             Card(if (enabled) Green else Orange) {
                 Title(if (enabled) "Service running" else "Service off")
@@ -110,6 +111,7 @@ class MainActivity : ComponentActivity() {
                     Title(target.label)
                     Text("${counts.reels} reels", color = Ink, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                     Body("${counts.swipes} scrolls today")
+                    Body(tick.let { Diagnostics.status(target) })
                 }
             }
 
@@ -118,8 +120,9 @@ class MainActivity : ComponentActivity() {
                     .putExtra(Intent.EXTRA_TEXT, Diagnostics.text().ifEmpty { "Log is empty" })
                 startActivity(Intent.createChooser(send, "Share detection log"))
             }
-            Action("Reset counts", Color.White) {
+            Action("Reset counts and log", Color.White) {
                 store.reset()
+                Diagnostics.clear()
                 tick++
             }
         }
