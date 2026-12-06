@@ -172,7 +172,7 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
 
     Label("Settings", 28, bold = true)
     Press("Back") { nav.back() }
-    Choices(listOf("General", "Alerts", "Permissions", "Data", "About"), tab, perRow = 3) { tab = it; message = "" }
+    Choices(listOf("General", "Alerts", "Permissions", "Data", "About"), tab, perRow = 2) { tab = it; message = "" }
 
     // Read changes so the rows redraw after a setting is changed.
     changes.let { }

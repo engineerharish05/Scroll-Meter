@@ -27,7 +27,7 @@ class Prefs(context: Context) {
         override fun setValue(thisRef: Any?, property: KProperty<*>, value: Boolean) = raw.edit().putBoolean(key, value).apply()
     }
 
-    var theme by int("theme", 0)
+    var theme by int("theme", 1)
     var accent by int("accent", 0)
     var resetMinutes by int("reset", 0)
     var haptics by bool("haptics", true)
