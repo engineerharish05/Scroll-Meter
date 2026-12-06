@@ -4,6 +4,6 @@
     <string name="service_description">Counts Reels and Shorts in Instagram and YouTube. Reads screen layout only. Does not save messages, captions or passwords. Nothing leaves your phone.</string>
     <string name="widget_streak_desc">Your reel limit streak</string>
     <string name="widget_streak_wide_desc">Reel and scroll streaks with the last seven days</string>
-    <string name="widget_dashboard_desc">Today's reels, scrolls and time</string>
+    <string name="widget_dashboard_desc">Today\'s reels, scrolls and time</string>
     <string name="widget_dashboard_large_desc">Today plus data and a seven day chart</string>
 </resources>
