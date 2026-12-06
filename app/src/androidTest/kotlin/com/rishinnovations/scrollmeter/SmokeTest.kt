@@ -58,7 +58,7 @@ class SmokeTest {
             tap("Scrolls")
             tab("Limits")
             tap("Preview blocked screen")
-            tap("Back")
+            tap("Go back")
             tab("Rewards")
             tap("Share streaks")
             ui.onNodeWithText("Close").performClick()
