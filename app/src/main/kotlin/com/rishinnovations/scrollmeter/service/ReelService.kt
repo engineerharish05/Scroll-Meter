@@ -152,6 +152,7 @@ class ReelService : AccessibilityService() {
             repo.prefs.sessionSeenAt = System.currentTimeMillis()
             Diagnostics.add("${target.name} +reels=${delta.reels} +scrolls=${delta.swipes}")
             refreshWidgets(force = false)
+            Notifier.limitWarning(this)
         }
         enforce(target)
     }
@@ -357,6 +358,10 @@ class ReelService : AccessibilityService() {
         runCatching { unregisterReceiver(screenReceiver) }
         if (::overlays.isInitialized) overlays.hideAll()
         Diagnostics.save()
+        // Still switched on in Settings means the system stopped us, not the user.
+        val listed = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            .orEmpty().contains(packageName)
+        if (listed) Notifier.stopped(this)
         return super.onUnbind(intent)
     }
 

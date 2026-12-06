@@ -20,11 +20,11 @@ data class DayRecord(
 data class Streak(val current: Int, val best: Int)
 
 enum class Badge(val label: String, val days: Int, val color: Long) {
-    BRONZE("Bronze", 3, 0xFFCD7F32),
-    SILVER("Silver", 7, 0xFFC4CCD4),
-    DIAMOND("Diamond", 14, 0xFF7FE3F5),
-    RUBY("Ruby", 30, 0xFFE0335A),
-    EMERALD("Emerald", 60, 0xFF1CAD68),
+    BRONZE("Bronze", 3, 0xFFE0914F),
+    SILVER("Silver", 7, 0xFFD5DAE2),
+    DIAMOND("Diamond", 14, 0xFF8FE3F5),
+    RUBY("Ruby", 30, 0xFFFF6B80),
+    EMERALD("Emerald", 60, 0xFF4FD39A),
     GOLD("Gold", 100, 0xFFFEC207),
 }
 

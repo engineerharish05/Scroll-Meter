@@ -6,6 +6,10 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.widget.FrameLayout
+import android.widget.ImageView
+import com.rishinnovations.scrollmeter.R
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,6 +26,8 @@ import kotlin.math.roundToInt
 private const val INK = 0xFF010100.toInt()
 private const val CREAM = 0xFFF5EFDF.toInt()
 private const val ORANGE = 0xFFFF5206.toInt()
+private const val YELLOW = 0xFFFEC207.toInt()
+private const val WHITE = 0xFFFFFFFF.toInt()
 
 /** The three windows the service draws: floating counter, tab cover and block panel. */
 class Overlays(private val service: AccessibilityService, private val prefs: Prefs) {
@@ -29,7 +35,11 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
     private val density get() = service.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
 
-    private var counter: TextView? = null
+    private var counter: View? = null
+    private var counterNumber: TextView? = null
+    private var counterLimit: TextView? = null
+    private var counterFill: View? = null
+    private var counterTrack: View? = null
     private var counterParams: WindowManager.LayoutParams? = null
     private var cover: View? = null
     private var coverParams: WindowManager.LayoutParams? = null
@@ -49,10 +59,24 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
         layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
     }
 
-    private fun box(color: Int) = GradientDrawable().apply {
+    private val grotesk: Typeface by lazy {
+        runCatching { service.resources.getFont(R.font.space_grotesk_bold) }.getOrDefault(Typeface.DEFAULT_BOLD)
+    }
+
+    private fun box(color: Int, radius: Int = 8, border: Int = 3) = GradientDrawable().apply {
         setColor(color)
-        cornerRadius = dp(8).toFloat()
-        setStroke(dp(3), INK)
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(border), INK)
+    }
+
+    /** A box with the design's hard offset shadow. Needs 3dp of room right and below. */
+    private fun shadowBox(color: Int, radius: Int = 8): LayerDrawable {
+        val shadow = GradientDrawable().apply { setColor(INK); cornerRadius = dp(radius).toFloat() }
+        val face = box(color, radius)
+        return LayerDrawable(arrayOf(shadow, face)).apply {
+            setLayerInset(0, dp(3), dp(3), 0, 0)
+            setLayerInset(1, 0, 0, dp(3), dp(3))
+        }
     }
 
     private fun add(view: View, layout: WindowManager.LayoutParams): Boolean =
@@ -66,24 +90,42 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
     fun showCounter(count: Int, limit: Int) {
         if (!prefs.floating) return hideCounter()
         val screen = windows.currentWindowMetrics.bounds
-        val view = counter ?: TextView(service).apply {
-            gravity = Gravity.CENTER
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(INK)
+        val size = prefs.counterSize.coerceIn(0, 2)
+        val view = counter ?: LinearLayout(service).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val number = TextView(service).apply { typeface = grotesk; setTextColor(INK); includeFontPadding = false }
+            val limitText = TextView(service).apply { typeface = grotesk; setTextColor(INK); includeFontPadding = false }
+            val track = FrameLayout(service).apply { background = box(WHITE, 4, 2) }
+            val fill = View(service).apply { background = box(ORANGE, 3, 0) }
+            track.addView(fill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
+            addView(number)
+            addView(limitText)
+            addView(track, LinearLayout.LayoutParams(dp(56 + size * 14), dp(8)).apply { topMargin = dp(4) })
             val layout = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            layout.x = if (prefs.counterX >= 0) prefs.counterX else screen.width() - dp(90)
+            layout.x = if (prefs.counterX >= 0) prefs.counterX else screen.width() - dp(100)
             layout.y = if (prefs.counterY >= 0) prefs.counterY else dp(80)
             setOnTouchListener(Drag(layout))
             if (!add(this, layout)) return
             counter = this
             counterParams = layout
+            counterNumber = number
+            counterLimit = limitText
+            counterFill = fill
+            counterTrack = track
         }
-        val size = prefs.counterSize.coerceIn(0, 2)
-        view.textSize = floatArrayOf(14f, 20f, 28f)[size]
-        view.setPadding(dp(10 + size * 3), dp(6 + size * 2), dp(10 + size * 3), dp(6 + size * 2))
-        view.background = box(if (count >= limit) ORANGE else CREAM)
+        view.setPadding(dp(10 + size * 2), dp(6 + size), dp(13 + size * 2), dp(9 + size))
+        view.background = shadowBox(if (count >= limit) ORANGE else YELLOW)
         view.alpha = prefs.counterOpacity.coerceIn(40, 100) / 100f
-        view.text = "$count / $limit"
+        counterNumber?.textSize = floatArrayOf(22f, 28f, 36f)[size]
+        counterNumber?.text = "$count"
+        counterLimit?.textSize = floatArrayOf(11f, 13f, 15f)[size]
+        counterLimit?.text = "/ $limit"
+        counterTrack?.let { track ->
+            val trackWidth = dp(56 + size * 14) - dp(4)
+            val fraction = if (limit > 0) (count.toFloat() / limit).coerceIn(0f, 1f) else 0f
+            counterFill?.layoutParams = (counterFill?.layoutParams as FrameLayout.LayoutParams).apply { width = (trackWidth * fraction).roundToInt() }
+        }
         view.contentDescription = "$count of $limit reels today"
         // Keep it on screen after a rotation or a size change.
         counterParams?.let { layout ->
@@ -156,11 +198,11 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
         }
         val view = TextView(service).apply {
             text = "Blocked"
-            textSize = 10f
+            textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(INK)
-            setTypeface(typeface, Typeface.BOLD)
-            background = box(ORANGE)
+            typeface = grotesk
+            background = box(YELLOW)
             isClickable = true
         }
         if (add(view, layout)) {
@@ -179,25 +221,33 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
 
     fun showPanel(title: String, detail: String, onBack: () -> Unit) {
         if (panel == null) {
+            val logo = ImageView(service).apply {
+                setImageResource(R.drawable.logo_card)
+                contentDescription = null
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
             val titleView = TextView(service).apply {
                 textSize = 26f
                 gravity = Gravity.CENTER
                 setTextColor(INK)
-                setTypeface(typeface, Typeface.BOLD)
+                typeface = grotesk
+                setPadding(0, dp(16), 0, dp(14))
             }
             val detailView = TextView(service).apply {
                 textSize = 18f
                 gravity = Gravity.CENTER
                 setTextColor(INK)
-                setPadding(0, dp(12), 0, dp(24))
+                typeface = grotesk
+                setPadding(dp(16), dp(16), dp(16), dp(16))
+                background = box(YELLOW, 10)
             }
             val button = Button(service).apply {
                 text = "Go back"
                 isAllCaps = false
                 textSize = 18f
                 setTextColor(INK)
-                setTypeface(typeface, Typeface.BOLD)
-                background = box(ORANGE)
+                typeface = grotesk
+                background = shadowBox(ORANGE, 10)
                 minHeight = dp(56)
                 setOnClickListener { onBack() }
             }
@@ -205,9 +255,10 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 setPadding(dp(24), dp(16), dp(24), dp(16))
+                addView(logo, LinearLayout.LayoutParams(dp(150), dp(150)))
                 addView(titleView)
-                addView(detailView)
-                addView(button, LinearLayout.LayoutParams(dp(240), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(detailView, LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT))
+                addView(button, LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(24) })
             }
             // Scrolls on short screens and large fonts, so Go back can always be reached.
             val view = ScrollView(service).apply {

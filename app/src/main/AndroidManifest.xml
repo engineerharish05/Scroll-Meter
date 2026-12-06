@@ -26,17 +26,29 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service" />
         </service>
-        <receiver android:name=".widget.StreakWidget" android:exported="false" android:label="ScrollMeter streaks">
+        <receiver android:name=".widget.StreakWidget" android:exported="false" android:label="ScrollMeter streak (small)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/streak_widget_info" />
         </receiver>
-        <receiver android:name=".widget.DashboardWidget" android:exported="false" android:label="ScrollMeter today">
+        <receiver android:name=".widget.StreakWideWidget" android:exported="false" android:label="ScrollMeter streaks (wide)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/streak_wide_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.DashboardWidget" android:exported="false" android:label="ScrollMeter today (medium)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_widget_info" />
+        </receiver>
+        <receiver android:name=".widget.DashboardLargeWidget" android:exported="false" android:label="ScrollMeter today (large)">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/dashboard_large_widget_info" />
         </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"

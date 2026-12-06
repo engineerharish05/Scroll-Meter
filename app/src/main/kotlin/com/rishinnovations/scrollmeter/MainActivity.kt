@@ -45,6 +45,9 @@ import com.rishinnovations.scrollmeter.service.Notifier
 import com.rishinnovations.scrollmeter.ui.AnalyticsScreen
 import com.rishinnovations.scrollmeter.ui.AppTheme
 import com.rishinnovations.scrollmeter.ui.Black
+import com.rishinnovations.scrollmeter.ui.BlockedPreview
+import com.rishinnovations.scrollmeter.ui.PressBox
+import com.rishinnovations.scrollmeter.ui.Label
 import com.rishinnovations.scrollmeter.ui.DisclosureScreen
 import com.rishinnovations.scrollmeter.ui.FirstLimitsScreen
 import com.rishinnovations.scrollmeter.ui.GuideScreen
@@ -52,7 +55,6 @@ import com.rishinnovations.scrollmeter.ui.HomeScreen
 import com.rishinnovations.scrollmeter.ui.LimitsScreen
 import com.rishinnovations.scrollmeter.ui.LocalPalette
 import com.rishinnovations.scrollmeter.ui.Nav
-import com.rishinnovations.scrollmeter.ui.Press
 import com.rishinnovations.scrollmeter.ui.PrivacyScreen
 import com.rishinnovations.scrollmeter.ui.RewardsScreen
 import com.rishinnovations.scrollmeter.ui.Screen
@@ -140,20 +142,33 @@ class MainActivity : ComponentActivity() {
                                 Screen.DISCLOSURE -> DisclosureScreen(repo, tick, nav)
                                 Screen.FIRST_LIMITS -> FirstLimitsScreen(repo, nav)
                                 Screen.HOME -> HomeScreen(repo, tick, nav)
-                                Screen.ANALYTICS -> AnalyticsScreen(repo, tick)
-                                Screen.LIMITS -> LimitsScreen(repo)
-                                Screen.REWARDS -> RewardsScreen(repo, tick)
+                                Screen.ANALYTICS -> AnalyticsScreen(repo, tick, nav)
+                                Screen.LIMITS -> LimitsScreen(repo, nav)
+                                Screen.REWARDS -> RewardsScreen(repo, tick, nav)
                                 Screen.SETTINGS -> SettingsScreen(repo, tick, nav) { look++ }
                                 Screen.PRIVACY -> PrivacyScreen(nav)
+                                Screen.BLOCKED -> BlockedPreview(repo, nav)
                             }
                         }
                     }
                 }
                 if (screen.tab != null) {
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(Black))
-                    Row(Modifier.fillMaxWidth().padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Screen.entries.filter { it.tab != null }.forEach { to ->
-                            Press(to.tab!!, Modifier.weight(1f), selected = to == screen, description = "Open ${to.tab}") { nav.go(to) }
+                    Column(Modifier.fillMaxWidth().background(palette.card)) {
+                        Box(Modifier.fillMaxWidth().height(3.dp).background(palette.line))
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Screen.entries.filter { it.tab != null }.forEach { to ->
+                                val on = to == screen
+                                PressBox(
+                                    Modifier.weight(1f), if (on) palette.accent else palette.card,
+                                    selected = on, description = "Open ${to.tab}", shadow = false, minHeight = 48,
+                                    onClick = { nav.go(to) },
+                                ) {
+                                    Label(to.tab!!, 13, bold = true, color = if (on) Black else palette.ink, center = true)
+                                }
+                            }
                         }
                     }
                 }

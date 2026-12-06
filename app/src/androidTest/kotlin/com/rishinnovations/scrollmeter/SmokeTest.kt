@@ -2,6 +2,8 @@ package com.rishinnovations.scrollmeter
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -30,7 +32,8 @@ class SmokeTest {
         Repo.get(context).prefs.onboarded = false
     }
 
-    private fun tap(text: String) = ui.onNodeWithText(text).performScrollTo().performClick()
+    private fun tap(text: String) = ui.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
+    private fun gear() = ui.onNodeWithContentDescription("Settings").performClick()
     private fun tab(name: String) = ui.onNodeWithContentDescription("Open $name").assertIsDisplayed().performClick()
 
     @Test fun firstRunReachesHome() {
@@ -40,7 +43,7 @@ class SmokeTest {
             tap("Set up")
             tap("Not now")
             tap("Save limits")
-            tap("Settings")
+            gear()
         }
     }
 
@@ -49,22 +52,21 @@ class SmokeTest {
         repo.prefs.onboarded = true
         repo.add(Target.INSTAGRAM, reels = 3, swipes = 2, seconds = 90, bytes = 5_000_000)
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
-            tab("Stats")
+            tab("Analytics")
             tap("Month")
             tap("Day")
             tap("Scrolls")
             tab("Limits")
-            tap("Cover")
+            tap("Preview blocked screen")
+            tap("Back")
             tab("Rewards")
             tap("Share streaks")
             ui.onNodeWithText("Close").performClick()
             tap("Achievements")
-            tap("Gold")
             tab("Home")
-            tap("Settings")
-            tap("Dark")
+            gear()
             for (name in listOf("Alerts", "Permissions", "About", "Data")) tap(name)
-            tap("Privacy policy")
+            tap("Read full policy")
             tap("Back")
             scenario.recreate()
         }

@@ -27,6 +27,25 @@ object Notifier {
         }
     }
 
+    /** Once a day, when the reel count passes 80% of the limit. */
+    fun limitWarning(context: Context) {
+        val repo = Repo.get(context)
+        if (!repo.prefs.notifyWarn) return
+        val limit = repo.prefs.limits.reels
+        val reels = repo.todayUsage().reels
+        if (limit <= 0 || reels < limit * 0.8 || reels >= limit) return
+        val today = repo.today().toEpochDay()
+        if (repo.prefs.raw.getLong("told.warn", -1) == today) return
+        if (post(context, 90, "Almost at your reel limit", "$reels of $limit reels used today.")) {
+            repo.prefs.raw.edit().putLong("told.warn", today).apply()
+        }
+    }
+
+    fun stopped(context: Context) {
+        if (!Repo.get(context).prefs.notifyStop) return
+        post(context, 91, "ScrollMeter stopped", "Your phone stopped it. Open the app to switch it back on.")
+    }
+
     fun checkBadges(context: Context) {
         val repo = Repo.get(context)
         if (!repo.prefs.notifyBadge) return
