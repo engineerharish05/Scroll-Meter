@@ -15,7 +15,6 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.Toast
 import com.rishinnovations.scrollmeter.data.Diagnostics
 import com.rishinnovations.scrollmeter.data.Repo
 import com.rishinnovations.scrollmeter.domain.Blocker
@@ -224,6 +223,8 @@ class ReelService : AccessibilityService() {
         refreshWidgets(force = true)
     }
 
+    private var panelSinceMs = 0L
+
     private fun enforce(target: Target) {
         val prefs = repo.prefs
         val limits = prefs.limits
@@ -255,29 +256,30 @@ class ReelService : AccessibilityService() {
         }
         overlays.hideCounter()
         val elapsed = SystemClock.elapsedRealtime()
-        if (limits.mode.goesBack && backTries < MAX_BACK_TRIES) {
-            if (elapsed - lastBackMs >= BACK_EVERY_MS) {
-                lastBackMs = elapsed
-                backTries++
-                buzz()
-                Toast.makeText(this, block.reason.title, Toast.LENGTH_SHORT).show()
-                performGlobalAction(GLOBAL_ACTION_BACK)
-            }
-        } else {
-            // Cover mode, or Back did not leave the player.
-            if (!overlays.panelShown) buzz()
-            overlays.showPanel(block.reason.title, detail(block)) {
-                overlays.hidePanel()
-                backTries = 0
-                performGlobalAction(GLOBAL_ACTION_BACK)
-                handler.postDelayed({
-                    if (rootInActiveWindow?.packageName?.toString() == target.packageName) {
-                        lastLookMs = 0
-                        look(target, SystemClock.elapsedRealtime())
-                        if (playerShown) performGlobalAction(GLOBAL_ACTION_HOME)
-                    }
-                }, 700)
-            }
+        // Always show the block screen first so it can be read.
+        if (!overlays.panelShown) {
+            buzz()
+            panelSinceMs = elapsed
+        }
+        overlays.showPanel(block.reason.title, detail(block)) {
+            overlays.hidePanel()
+            backTries = 0
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            handler.postDelayed({
+                if (rootInActiveWindow?.packageName?.toString() == target.packageName) {
+                    lastLookMs = 0
+                    look(target, SystemClock.elapsedRealtime())
+                    if (playerShown) performGlobalAction(GLOBAL_ACTION_HOME)
+                }
+            }, 700)
+        }
+        // Auto-back modes leave on their own after the screen has been visible for a moment.
+        if (limits.mode.goesBack && backTries < MAX_BACK_TRIES &&
+            elapsed - panelSinceMs >= PANEL_READ_MS && elapsed - lastBackMs >= BACK_EVERY_MS
+        ) {
+            lastBackMs = elapsed
+            backTries++
+            performGlobalAction(GLOBAL_ACTION_BACK)
         }
     }
 
@@ -371,6 +373,7 @@ class ReelService : AccessibilityService() {
         const val MAX_ID_LINES = 10
         const val TICK_MS = 1_000L
         const val BACK_EVERY_MS = 1_500L
+        const val PANEL_READ_MS = 2_500L
         const val MAX_BACK_TRIES = 3
         const val SESSION_END_MS = 5 * 60_000L
         const val WIDGET_EVERY_MS = 30_000L

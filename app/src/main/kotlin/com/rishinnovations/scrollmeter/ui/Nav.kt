@@ -4,7 +4,7 @@ package com.rishinnovations.scrollmeter.ui
 enum class Screen(val tab: String? = null) {
     WELCOME, GUIDE, DISCLOSURE, FIRST_LIMITS,
     HOME("Home"), ANALYTICS("Analytics"), LIMITS("Limits"), REWARDS("Rewards"),
-    SETTINGS, PRIVACY, BLOCKED,
+    SETTINGS, PRIVACY,
 }
 
 interface Nav {

@@ -45,7 +45,6 @@ import com.rishinnovations.scrollmeter.service.Notifier
 import com.rishinnovations.scrollmeter.ui.AnalyticsScreen
 import com.rishinnovations.scrollmeter.ui.AppTheme
 import com.rishinnovations.scrollmeter.ui.Black
-import com.rishinnovations.scrollmeter.ui.BlockedPreview
 import com.rishinnovations.scrollmeter.ui.PressBox
 import com.rishinnovations.scrollmeter.ui.Label
 import com.rishinnovations.scrollmeter.ui.DisclosureScreen
@@ -147,7 +146,6 @@ class MainActivity : ComponentActivity() {
                                 Screen.REWARDS -> RewardsScreen(repo, tick, nav)
                                 Screen.SETTINGS -> SettingsScreen(repo, tick, nav) { look++ }
                                 Screen.PRIVACY -> PrivacyScreen(nav)
-                                Screen.BLOCKED -> BlockedPreview(repo, nav)
                             }
                         }
                     }
@@ -166,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                     selected = on, description = "Open ${to.tab}", shadow = false, minHeight = 48,
                                     onClick = { nav.go(to) },
                                 ) {
-                                    Label(to.tab!!, 13, bold = true, color = if (on) Black else palette.ink, center = true)
+                                    Label(to.tab!!, 13, bold = true, color = if (on) Black else palette.ink, center = true, oneLine = true)
                                 }
                             }
                         }

@@ -335,30 +335,6 @@ fun ColumnScope.LimitsScreen(repo: Repo, nav: Nav) {
         Choices(listOf("Block always", "After limit"), if (limits.blockAlways) 0 else 1, selectedFill = Green) {
             save(limits.copy(blockAlways = it == 0))
         }
-        Press("Preview blocked screen", Modifier.fillMaxWidth(), size = 15) { nav.go(Screen.BLOCKED) }
-    }
-}
-
-/** What the person sees when blocked, shown from Limits. */
-@Composable
-fun ColumnScope.BlockedPreview(repo: Repo, nav: Nav) {
-    val limits = repo.prefs.limits
-    val cooldown = limits.cooldownMinutes
-    Column(
-        Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Logo(150)
-        Label("Reel limit reached", 28, bold = true, center = true)
-        Label("You hit your limit of ${limits.reels} reels today.", 16, center = true)
-        Panel(Yellow) {
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Label(if (cooldown == 0) "Blocked until daily reset" else "Cooldown", 14, bold = true)
-                Label(if (cooldown == 0) hour12(repo.prefs.resetMinutes / 60) else "%02d:00".format(cooldown), 44, bold = true)
-            }
-        }
-        Press("Go back", Modifier.fillMaxWidth(), selected = true, size = 15) { nav.back() }
     }
 }
 

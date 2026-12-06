@@ -35,11 +35,7 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
     private val density get() = service.resources.displayMetrics.density
     private fun dp(value: Int) = (value * density).roundToInt()
 
-    private var counter: View? = null
-    private var counterNumber: TextView? = null
-    private var counterLimit: TextView? = null
-    private var counterFill: View? = null
-    private var counterTrack: View? = null
+    private var counter: TextView? = null
     private var counterParams: WindowManager.LayoutParams? = null
     private var cover: View? = null
     private var coverParams: WindowManager.LayoutParams? = null
@@ -90,42 +86,24 @@ class Overlays(private val service: AccessibilityService, private val prefs: Pre
     fun showCounter(count: Int, limit: Int) {
         if (!prefs.floating) return hideCounter()
         val screen = windows.currentWindowMetrics.bounds
-        val size = prefs.counterSize.coerceIn(0, 2)
-        val view = counter ?: LinearLayout(service).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            val number = TextView(service).apply { typeface = grotesk; setTextColor(INK); includeFontPadding = false }
-            val limitText = TextView(service).apply { typeface = grotesk; setTextColor(INK); includeFontPadding = false }
-            val track = FrameLayout(service).apply { background = box(WHITE, 4, 2) }
-            val fill = View(service).apply { background = box(ORANGE, 3, 0) }
-            track.addView(fill, FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT).apply { setMargins(dp(2), dp(2), dp(2), dp(2)) })
-            addView(number)
-            addView(limitText)
-            addView(track, LinearLayout.LayoutParams(dp(56 + size * 14), dp(8)).apply { topMargin = dp(4) })
+        val view = counter ?: TextView(service).apply {
+            gravity = Gravity.CENTER
+            typeface = grotesk
+            setTextColor(INK)
             val layout = params(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT)
-            layout.x = if (prefs.counterX >= 0) prefs.counterX else screen.width() - dp(100)
+            layout.x = if (prefs.counterX >= 0) prefs.counterX else screen.width() - dp(90)
             layout.y = if (prefs.counterY >= 0) prefs.counterY else dp(80)
             setOnTouchListener(Drag(layout))
             if (!add(this, layout)) return
             counter = this
             counterParams = layout
-            counterNumber = number
-            counterLimit = limitText
-            counterFill = fill
-            counterTrack = track
         }
-        view.setPadding(dp(10 + size * 2), dp(6 + size), dp(13 + size * 2), dp(9 + size))
-        view.background = shadowBox(if (count >= limit) ORANGE else YELLOW)
+        val size = prefs.counterSize.coerceIn(0, 2)
+        view.textSize = floatArrayOf(14f, 20f, 28f)[size]
+        view.setPadding(dp(10 + size * 3), dp(6 + size * 2), dp(10 + size * 3), dp(6 + size * 2))
+        view.background = box(if (count >= limit) ORANGE else CREAM)
         view.alpha = prefs.counterOpacity.coerceIn(40, 100) / 100f
-        counterNumber?.textSize = floatArrayOf(22f, 28f, 36f)[size]
-        counterNumber?.text = "$count"
-        counterLimit?.textSize = floatArrayOf(11f, 13f, 15f)[size]
-        counterLimit?.text = "/ $limit"
-        counterTrack?.let { track ->
-            val trackWidth = dp(56 + size * 14) - dp(4)
-            val fraction = if (limit > 0) (count.toFloat() / limit).coerceIn(0f, 1f) else 0f
-            counterFill?.layoutParams = (counterFill?.layoutParams as FrameLayout.LayoutParams).apply { width = (trackWidth * fraction).roundToInt() }
-        }
+        view.text = "$count / $limit"
         view.contentDescription = "$count of $limit reels today"
         // Keep it on screen after a rotation or a size change.
         counterParams?.let { layout ->

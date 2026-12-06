@@ -281,13 +281,12 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
             permission("Accessibility service", "Required: counts and blocks", on) {
                 if (on) open(context, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) else nav.go(Screen.DISCLOSURE)
             }
-            permission("Restricted settings", "Needed for APK installs", null) { open(context, appInfo(context)) }
             permission("Notifications", "Optional: limit and streak alerts", notify) { askNotify.launch(Manifest.permission.POST_NOTIFICATIONS) }
             permission("Unrestricted battery", "Optional: keeps the app running", unrestricted) {
                 open(context, Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
             }
-            Label("On ${Build.MANUFACTURER}: ${batteryTip(Build.MANUFACTURER)}", 12)
-            Label("Restart after reboot is granted automatically. No internet or storage permission is used.", 12)
+            Label("On ${Build.MANUFACTURER}: ${batteryTip(Build.MANUFACTURER)}", 12, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
+            Label("Restart after reboot is granted automatically. No internet or storage permission is used.", 12, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp))
         }
         3 -> {
             Panel {

@@ -23,6 +23,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -84,16 +88,25 @@ fun Label(
     color: Color = LocalPalette.current.ink,
     center: Boolean = false,
     modifier: Modifier = Modifier,
-) = Text(
-    text,
-    modifier,
-    color = color,
-    fontFamily = Grotesk,
-    fontSize = size.sp,
-    lineHeight = (size * 1.25f).sp,
-    fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
-    textAlign = if (center) TextAlign.Center else TextAlign.Start,
-)
+    oneLine: Boolean = false,
+) {
+    // One line labels shrink a little until they fit, so a word is never split.
+    var scale by remember(text, size) { mutableStateOf(1f) }
+    val fontSize = (size * scale).sp
+    Text(
+        text,
+        modifier,
+        color = color,
+        fontFamily = Grotesk,
+        fontSize = fontSize,
+        lineHeight = (size * scale * 1.25f).sp,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        textAlign = if (center) TextAlign.Center else TextAlign.Start,
+        maxLines = if (oneLine) 1 else Int.MAX_VALUE,
+        softWrap = !oneLine,
+        onTextLayout = { if (oneLine && it.hasVisualOverflow && scale > 0.6f) scale -= 0.05f },
+    )
+}
 
 /** A box with a thick border and a hard shadow. The caller leaves [shadow] of space at the end and bottom. */
 private fun Modifier.brutal(fill: Color, line: Color, radius: Dp, border: Dp, shadow: Dp): Modifier {
@@ -181,7 +194,7 @@ fun Press(
         else -> palette.card
     }
     PressBox(modifier, background, enabled, selected, description, shadow, onClick = onClick) {
-        Label(label, size, bold = true, color = if (coloured) Black else palette.ink, center = true)
+        Label(label, size, bold = true, color = if (coloured) Black else palette.ink, center = true, oneLine = true)
     }
 }
 
