@@ -119,6 +119,8 @@ fun ColumnScope.DisclosureScreen(repo: Repo, tick: Int, nav: Nav) {
     val context = LocalContext.current
     val palette = LocalPalette.current
     var agreed by rememberSaveable { mutableStateOf(false) }
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed++ }
     val on = remember(tick, resumed) { ServiceState.switchedOn(context) }
     val next = if (repo.prefs.onboarded) Screen.HOME else Screen.FIRST_LIMITS
 
