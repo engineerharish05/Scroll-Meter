@@ -92,4 +92,4 @@ Player view ids come from [Nudge](https://github.com/astraedus/nudge) (GPL-3.0).
 
 ## License
 
-[GPL-3.0](LICENSE). Made by Rish Innovations.
+[GPL-3.0](LICENSE). Made by Harish P.
