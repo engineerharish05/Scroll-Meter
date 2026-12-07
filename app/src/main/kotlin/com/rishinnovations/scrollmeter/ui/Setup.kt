@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -117,7 +119,7 @@ fun ColumnScope.DisclosureScreen(repo: Repo, tick: Int, nav: Nav) {
     val context = LocalContext.current
     val palette = LocalPalette.current
     var agreed by rememberSaveable { mutableStateOf(false) }
-    val on = remember(tick) { ServiceState.switchedOn(context) }
+    val on = remember(tick, resumed) { ServiceState.switchedOn(context) }
     val next = if (repo.prefs.onboarded) Screen.HOME else Screen.FIRST_LIMITS
 
     Label("Before you turn on accessibility", 26, bold = true)
@@ -214,6 +216,8 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
         onLook()
     }
 
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed++ }
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) {
             open(context, Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
@@ -265,9 +269,9 @@ fun ColumnScope.SettingsScreen(repo: Repo, tick: Int, nav: Nav, onLook: () -> Un
             sw("Service stopped", prefs.notifyStop) { prefs.notifyStop = it }()
         }
         2 -> {
-            val on = remember(tick) { ServiceState.switchedOn(context) }
-            val notify = remember(tick, changes) { context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED }
-            val unrestricted = remember(tick) { context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) }
+            val on = remember(tick, resumed) { ServiceState.switchedOn(context) }
+            val notify = remember(tick, changes, resumed) { context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED }
+            val unrestricted = remember(tick, resumed) { context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName) }
             @Composable
             fun permission(name: String, detail: String, allowed: Boolean?, action: () -> Unit) = Panel {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -363,7 +367,6 @@ fun ColumnScope.PrivacyScreen(nav: Nav) {
         Label("Privacy policy", 28, bold = true, modifier = Modifier.weight(1f))
         Press("Back", Modifier.widthIn(min = 70.dp), size = 15) { nav.back() }
     }
-    Label("Draft for ScrollMeter 1.0", 12)
     listOf(
         "Stored on your phone" to "Reel and scroll counts, watch time, estimated data use, your limits, streaks, badges and settings, plus a short detection log of view ids.",
         "Accessibility service" to "Used to detect Reels and Shorts, count scrolls and apply blocking. Message text, passwords and screenshots are not saved.",

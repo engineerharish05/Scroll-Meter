@@ -29,12 +29,23 @@ jobs:
             -validity 10000 -dname "CN=ScrollMeter test"
           echo "TEST_KEYSTORE=$HOME/test-key/debug.keystore" >> "$GITHUB_ENV"
       - name: Test, lint and build
-        run: gradle :domain:test :app:assembleDebug :app:lintDebug --stacktrace
+        run: gradle :domain:test :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
       - name: Check the APK asks for no internet access
         run: |
           AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$AAPT" dump permissions app/build/outputs/apk/debug/app-debug.apk | tee perms.txt
           ! grep -q "android.permission.INTERNET" perms.txt
+      - name: Check the release build asks for no internet access
+        run: |
+          AAPT=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$AAPT" dump permissions app/build/outputs/apk/release/app-release.apk | tee perms-release.txt
+          ! grep -q "android.permission.INTERNET" perms-release.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-check-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+          if-no-files-found: error
       - name: Show lint results
         if: always()
         run: cat app/build/reports/lint-results-debug.txt || true
@@ -83,3 +94,32 @@ jobs:
             adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.${{ matrix.nav }}
             sleep 10
             gradle :app:connectedDebugAndroidTest --stacktrace || (adb logcat -d | grep -E "AndroidRuntime|FATAL|TestRunner" | tail -80; exit 1)
+
+  # The minified release build must start and survive a few taps. Signed with the test key: for checking only.
+  release-smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-check-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install app-release.apk
+            adb logcat -c
+            adb shell monkey -p com.rishinnovations.scrollmeter -c android.intent.category.LAUNCHER 1
+            sleep 8
+            adb shell input tap 540 1900
+            sleep 3
+            adb shell pidof com.rishinnovations.scrollmeter
+            ! adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: Process: com.rishinnovations"

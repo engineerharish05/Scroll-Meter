@@ -19,6 +19,33 @@ android {
     System.getenv("TEST_KEYSTORE")?.let { path ->
         signingConfigs.getByName("debug") { storeFile = file(path) }
     }
+    // Release signing. In CI the real key comes from secrets (RELEASE_KEYSTORE and friends).
+    // Without them a release build is signed with the test key, for checking only. Never ship that one.
+    val releaseStore = System.getenv("RELEASE_KEYSTORE")
+    val testStore = System.getenv("TEST_KEYSTORE")
+    if (releaseStore != null || testStore != null) {
+        signingConfigs.create("release") {
+            if (releaseStore != null) {
+                storeFile = file(releaseStore)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            } else {
+                storeFile = file(testStore!!)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
