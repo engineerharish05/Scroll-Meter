@@ -12,7 +12,6 @@ and YouTube Shorts you scroll, lets you set limits, and rewards you with streaks
 
 No account. No ads. No tracking. The app has no internet permission, so your counts never leave your phone.
 
-<p align="center"><img src="docs/images/screens-strip.png" alt="Home, Analytics, Limits and Rewards screens" width="100%"></p>
 
 ## Features
 
