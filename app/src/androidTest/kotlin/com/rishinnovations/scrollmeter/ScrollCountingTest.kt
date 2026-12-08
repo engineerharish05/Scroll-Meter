@@ -71,7 +71,7 @@ class ScrollCountingTest {
     }
 
     private fun swipeUp() {
-        shell("input swipe 540 1000 540 300 250")
+        shell("input swipe 360 650 360 250 250")
         Thread.sleep(1_200)
     }
 
