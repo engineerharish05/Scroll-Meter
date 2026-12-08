@@ -57,6 +57,8 @@ class SmokeTest {
             tap("Day")
             tap("Scrolls")
             tab("Limits")
+            tap("Save limits")
+            ui.onNodeWithText("Limits are locked").assertIsDisplayed()
             tab("Rewards")
             tap("Share streaks")
             ui.onNodeWithText("Close").performClick()

@@ -1,0 +1,4 @@
+<resources>
+    <item name="clips_viewer_view_pager" type="id" />
+    <item name="shorts_player_container" type="id" />
+</resources>

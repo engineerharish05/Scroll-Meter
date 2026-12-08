@@ -70,3 +70,9 @@ object Blocker {
         return Decision(Block(custom, until), until, sessionEnded = true)
     }
 }
+
+/** Limits may be saved once per day. After a save they stay locked until the daily reset moves the day on. */
+object LimitLock {
+    /** [lockedDay] is the day the limits were last saved (0 when never). [today] respects the reset time. */
+    fun isLocked(lockedDay: Long, today: Long): Boolean = lockedDay != 0L && lockedDay == today
+}

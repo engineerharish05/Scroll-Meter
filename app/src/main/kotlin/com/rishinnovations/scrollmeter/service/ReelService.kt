@@ -22,6 +22,7 @@ import com.rishinnovations.scrollmeter.domain.Block
 import com.rishinnovations.scrollmeter.domain.BlockReason
 import com.rishinnovations.scrollmeter.domain.CountDelta
 import com.rishinnovations.scrollmeter.domain.ReelCounter
+import com.rishinnovations.scrollmeter.domain.ScrollCounter
 import com.rishinnovations.scrollmeter.domain.ScrollSample
 import com.rishinnovations.scrollmeter.domain.Target
 import com.rishinnovations.scrollmeter.domain.isFullScreen
@@ -36,6 +37,7 @@ class ReelService : AccessibilityService() {
     private lateinit var overlays: Overlays
     private val handler = Handler(Looper.getMainLooper())
     private val counters = mutableMapOf<Target, ReelCounter>()
+    private val pageScrolls = mutableMapOf<Target, ScrollCounter>()
     private val seenIdLines = mutableSetOf<String>()
 
     private var active: Target? = null
@@ -81,7 +83,7 @@ class ReelService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
-        val target = Target.of(event.packageName?.toString()) ?: return
+        val target = targetOf(event.packageName?.toString()) ?: return
         // An error here must never take the service down.
         runCatching { handle(target, event) }
             .onFailure { Diagnostics.add("event error ${it.javaClass.simpleName}") }
@@ -92,7 +94,7 @@ class ReelService : AccessibilityService() {
         if (!repo.prefs.watches(target)) return
         if (active != target) {
             // Ignore an app that is only in picture-in-picture or the other half of the screen.
-            if (rootInActiveWindow?.packageName?.toString() != target.packageName) return
+            if (!target.owns(rootInActiveWindow?.packageName?.toString())) return
             if (active != null) leave()
             active = target
             playerShown = false
@@ -106,16 +108,26 @@ class ReelService : AccessibilityService() {
         schedule()
     }
 
+    private val debuggable by lazy { (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 }
+
+    /** Debug builds also watch a stand-in app, so emulator tests can scroll something that is not Instagram. */
+    private fun targetOf(pkg: String?): Target? =
+        Target.of(pkg) ?: if (debuggable && pkg == TEST_PACKAGE) Target.INSTAGRAM else null
+
+    private fun Target.owns(pkg: String?) = pkg == packageName || (debuggable && pkg == TEST_PACKAGE && this == Target.INSTAGRAM)
+
     private fun counter(target: Target) = counters.getOrPut(target) { ReelCounter() }
 
     private fun look(target: Target, now: Long) {
         lastLookMs = now
         val root = rootInActiveWindow ?: return
-        if (root.packageName?.toString() != target.packageName) return
+        if (!target.owns(root.packageName?.toString())) return
         val window = Rect().also(root::getBoundsInScreen)
-        val shown = target.playerIds.any { id ->
+        var shown = target.playerIds.any { id ->
             root.findAccessibilityNodeInfosByViewId(id).any { fills(it, window) }
         }
+        // The apps rename view ids between versions. Look for a full screen node with a player-like id.
+        if (!shown) shown = findPlayerByPattern(target, root, window)
         if (playerShown != shown) Diagnostics.add("${target.name} player=$shown")
         playerShown = shown
         if (shown) {
@@ -127,8 +139,36 @@ class ReelService : AccessibilityService() {
         }
     }
 
+    private fun findPlayerByPattern(target: Target, root: AccessibilityNodeInfo, window: Rect): Boolean {
+        val queue = ArrayDeque<AccessibilityNodeInfo>().apply { add(root) }
+        var visited = 0
+        while (queue.isNotEmpty() && visited < MAX_SCAN_NODES) {
+            val node = queue.removeFirst()
+            visited++
+            if (target.isPlayerId(node.viewIdResourceName) && node.isVisibleToUser) {
+                val bounds = Rect().also(node::getBoundsInScreen)
+                if (isFullScreen(true, bounds.height(), window.height(), share = 0.6)) {
+                    val line = "${target.name} player matched by pattern ${node.viewIdResourceName?.substringAfter(":id/")}"
+                    if (seenIdLines.add(line)) Diagnostics.add(line)
+                    return true
+                }
+            }
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return false
+    }
+
+    /** A scroll anywhere in the app counts once per gesture. The player counts its own reels. */
+    private fun countPageScroll(target: Target, now: Long) {
+        val add = pageScrolls.getOrPut(target) { ScrollCounter() }.onScroll(now)
+        if (add == 0) return
+        repo.add(target, swipes = add)
+        repo.prefs.sessionSeenAt = System.currentTimeMillis()
+        refreshWidgets(force = false)
+    }
+
     private fun onScroll(target: Target, event: AccessibilityEvent, now: Long) {
-        if (!playerShown) return
+        if (!playerShown) return countPageScroll(target, now)
         val source = event.source
         val sourceId = source?.viewIdResourceName
         // A comments sheet also scrolls. Accept only the player itself or a full screen list.
@@ -138,7 +178,11 @@ class ReelService : AccessibilityService() {
             "${target.name} scroll src=${sourceId?.substringAfter(":id/")} from=${event.fromIndex} " +
                 "to=${event.toIndex} used=$fromPlayer",
         )
-        if (fromPlayer) count(target, counter(target).onScroll(ScrollSample(now, event.fromIndex, event.toIndex)))
+        if (fromPlayer) {
+            count(target, counter(target).onScroll(ScrollSample(now, event.fromIndex, event.toIndex)))
+        } else {
+            countPageScroll(target, now)
+        }
     }
 
     private fun count(target: Target, delta: CountDelta) {
@@ -185,11 +229,11 @@ class ReelService : AccessibilityService() {
         val front = rootInActiveWindow?.packageName?.toString()
         val screenOn = getSystemService(PowerManager::class.java).isInteractive
         // Our own panel can briefly be the active window.
-        val stillThere = screenOn && (front == target.packageName || (front == packageName && overlays.panelShown))
+        val stillThere = screenOn && (target.owns(front) || (front == packageName && overlays.panelShown))
         if (!stillThere || !repo.prefs.watches(target)) return leave()
 
         val now = SystemClock.elapsedRealtime()
-        if (front == target.packageName) look(target, now)
+        if (target.owns(front)) look(target, now)
         if (playerShown && !overlays.panelShown && !blocked()) {
             val elapsed = now - lastTickMs
             if (elapsed in 1..2_500) {
@@ -266,7 +310,7 @@ class ReelService : AccessibilityService() {
             backTries = 0
             performGlobalAction(GLOBAL_ACTION_BACK)
             handler.postDelayed({
-                if (rootInActiveWindow?.packageName?.toString() == target.packageName) {
+                if (target.owns(rootInActiveWindow?.packageName?.toString())) {
                     lastLookMs = 0
                     look(target, SystemClock.elapsedRealtime())
                     if (playerShown) performGlobalAction(GLOBAL_ACTION_HOME)
@@ -292,15 +336,15 @@ class ReelService : AccessibilityService() {
         return when (block.reason) {
             BlockReason.HOURLY -> "Opens again at the next hour."
             BlockReason.SESSION -> "Opens again after five minutes away."
-            BlockReason.ALWAYS -> "Until you change this in Limits."
-            else -> "Until the daily reset, or until you change your limits."
+            BlockReason.ALWAYS -> "Blocked until the daily reset."
+            else -> "Blocked until the daily reset."
         }
     }
 
     /** The Reels or Shorts button in the app's bottom bar. */
     private fun tabBounds(target: Target): Rect? {
         val root = rootInActiveWindow ?: return null
-        if (root.packageName?.toString() != target.packageName) return null
+        if (!target.owns(root.packageName?.toString())) return null
         val window = Rect().also(root::getBoundsInScreen)
         val nodes = if (target == Target.INSTAGRAM) {
             root.findAccessibilityNodeInfosByViewId("com.instagram.android:id/clips_tab")
@@ -368,9 +412,11 @@ class ReelService : AccessibilityService() {
     }
 
     private companion object {
+        const val TEST_PACKAGE = "com.rishinnovations.scrollmeter.test"
         const val LOOK_EVERY_MS = 500L
         const val IDS_EVERY_MS = 30_000L
         const val MAX_ID_LINES = 10
+        const val MAX_SCAN_NODES = 600
         const val TICK_MS = 1_000L
         const val BACK_EVERY_MS = 1_500L
         const val PANEL_READ_MS = 2_500L
