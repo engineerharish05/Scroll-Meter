@@ -44,14 +44,19 @@ class ScrollCountingTest {
         while (ServiceState.connected && System.currentTimeMillis() < end) Thread.sleep(250)
     }
 
-    private fun shell(command: String) {
+    private fun shell(command: String): String {
         val out = automation.executeShellCommand(command)
-        FileInputStream(out.fileDescriptor).use { it.readBytes() }
+        return FileInputStream(out.fileDescriptor).use { String(it.readBytes()) }
     }
+
+    private fun why(): String =
+        "\nlog:\n" + com.rishinnovations.scrollmeter.data.Diagnostics.text().takeLast(1200) +
+            "\ntop: " + shell("dumpsys activity activities").lineSequence().filter { "topResumedActivity" in it }.joinToString()
 
     /** The stand-in screens live in the test app's own process, so they are started from the shell. */
     private fun open(screen: Class<out Activity>): Activity? {
-        shell("am start -W -n com.rishinnovations.scrollmeter.test/${screen.name}")
+        val started = shell("am start -W -n com.rishinnovations.scrollmeter.test/${screen.name}")
+        assertTrue("could not start ${screen.simpleName}: $started", "Error" !in started && "Exception" !in started)
         return null
     }
 
@@ -66,8 +71,7 @@ class ScrollCountingTest {
     }
 
     private fun swipeUp() {
-        val out = automation.executeShellCommand("input swipe 540 1700 540 600 250")
-        FileInputStream(out.fileDescriptor).use { it.readBytes() }
+        shell("input swipe 540 1000 540 300 250")
         Thread.sleep(1_200)
     }
 
@@ -79,7 +83,7 @@ class ScrollCountingTest {
             val before = repo.todayUsage()
             repeat(4) { swipeUp() }
             val after = repo.todayUsage()
-            assertTrue("scrolls: ${before.swipes} -> ${after.swipes}", after.swipes - before.swipes >= 3)
+            assertTrue("scrolls: ${before.swipes} -> ${after.swipes}" + why(), after.swipes - before.swipes >= 3)
             assertEquals("a feed is not a reel", before.reels, after.reels)
         } finally {
             screen.finish()
@@ -94,7 +98,7 @@ class ScrollCountingTest {
             val before = repo.todayUsage()
             repeat(3) { swipeUp() }
             val after = repo.todayUsage()
-            assertTrue("reels: ${before.reels} -> ${after.reels}", after.reels - before.reels >= 3)
+            assertTrue("reels: ${before.reels} -> ${after.reels}" + why(), after.reels - before.reels >= 3)
         } finally {
             screen.finish()
         }
