@@ -16,6 +16,12 @@ No account. No ads. No tracking. The app has no internet permission, so your cou
 
 Get the signed APK from the [latest release](https://github.com/engineerharish05/Scroll-Meter/releases/latest) and install it on Android 14 or newer.
 
+1. Download `ScrollMeter-<version>.apk` on your phone.
+2. Open it and allow installs from your browser or file manager if Android asks.
+3. Open ScrollMeter and follow the setup. It asks you to turn on the accessibility service, which is how it counts.
+
+If Play Protect warns you, choose **More details**, then **Install anyway**. The app is open source and you can read the code here.
+
 
 ## Features
 
@@ -72,6 +78,9 @@ Needs JDK 17, Gradle 8.13 and the Android SDK.
 ```bash
 ./gradlew :domain:test :app:assembleDebug
 ```
+
+The default branch `main` holds the app. To publish a signed release, open the Actions tab, run **Scheduled release build (APK and AAB)**,
+and it attaches the APK and AAB to a new GitHub release. Setup for the signing secrets is in [docs/RELEASING.md](docs/RELEASING.md).
 
 The `domain` module is plain Kotlin (counting, limits, streaks, badges) and has unit tests. The `app` module is Jetpack Compose.
 GitHub Actions runs the tests, lint and screen tests on Android 14, 15 and 16 emulators for every push.
