@@ -30,6 +30,7 @@ class SmokeTest {
     @Before fun clean() {
         Repo.get(context).deleteAll()
         Repo.get(context).prefs.onboarded = false
+        Repo.get(context).prefs.limitsSavedDay = 0L
     }
 
     private fun tap(text: String) = ui.onAllNodesWithText(text).onFirst().performScrollTo().performClick()
@@ -58,7 +59,7 @@ class SmokeTest {
             tap("Scrolls")
             tab("Limits")
             tap("Save limits")
-            ui.onNodeWithText("Limits are locked").assertIsDisplayed()
+            ui.onNodeWithText("Limits are locked").performScrollTo().assertIsDisplayed()
             tab("Rewards")
             tap("Share streaks")
             ui.onNodeWithText("Close").performClick()

@@ -4,7 +4,8 @@ import android.Manifest
 import android.app.UiAutomation
 import android.content.ComponentName
 import android.provider.Settings
-import androidx.test.core.app.ActivityScenario
+import android.app.Activity
+import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rishinnovations.scrollmeter.data.Repo
@@ -14,6 +15,7 @@ import com.rishinnovations.scrollmeter.testbed.FeedActivity
 import com.rishinnovations.scrollmeter.testbed.PlayerActivity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,16 +28,31 @@ class ScrollCountingTest {
     private val context = instrumentation.targetContext
     private val automation by lazy { instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES) }
 
-    @Before fun switchServiceOn() {
-        Repo.get(context).prefs.onboarded = true
-        val me = ComponentName(context, ReelService::class.java).flattenToString()
+    private fun setService(value: String, on: Int) {
         automation.adoptShellPermissionIdentity(Manifest.permission.WRITE_SECURE_SETTINGS)
         try {
-            Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, me)
-            Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            Settings.Secure.putString(context.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, value)
+            Settings.Secure.putInt(context.contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, on)
         } finally {
             automation.dropShellPermissionIdentity()
         }
+    }
+
+    /** Leave the phone as it was, so other tests see the service switched off. */
+    @After fun switchServiceOff() {
+        setService("", 0)
+        val end = System.currentTimeMillis() + 15_000
+        while (ServiceState.connected && System.currentTimeMillis() < end) Thread.sleep(250)
+    }
+
+    private fun open(screen: Class<out Activity>): Activity {
+        val intent = Intent(instrumentation.context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return instrumentation.startActivitySync(intent)
+    }
+
+    @Before fun switchServiceOn() {
+        Repo.get(context).prefs.onboarded = true
+        setService(ComponentName(context, ReelService::class.java).flattenToString(), 1)
         val end = System.currentTimeMillis() + 30_000
         while (!ServiceState.connected && System.currentTimeMillis() < end) Thread.sleep(250)
         assertTrue("the accessibility service did not connect", ServiceState.connected)
@@ -49,24 +66,30 @@ class ScrollCountingTest {
 
     @Test fun scrollsInAFeedAreCountedButNoReels() {
         val repo = Repo.get(context)
-        ActivityScenario.launch(FeedActivity::class.java).use {
+        val screen = open(FeedActivity::class.java)
+        try {
             Thread.sleep(2_000)
             val before = repo.todayUsage()
             repeat(4) { swipeUp() }
             val after = repo.todayUsage()
             assertTrue("scrolls: ${before.swipes} -> ${after.swipes}", after.swipes - before.swipes >= 3)
             assertEquals("a feed is not a reel", before.reels, after.reels)
+        } finally {
+            screen.finish()
         }
     }
 
     @Test fun aPlayerLikeScreenCountsReels() {
         val repo = Repo.get(context)
-        ActivityScenario.launch(PlayerActivity::class.java).use {
+        val screen = open(PlayerActivity::class.java)
+        try {
             Thread.sleep(2_000)
             val before = repo.todayUsage()
             repeat(3) { swipeUp() }
             val after = repo.todayUsage()
             assertTrue("reels: ${before.reels} -> ${after.reels}", after.reels - before.reels >= 3)
+        } finally {
+            screen.finish()
         }
     }
 }
