@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.rishinnovations.scrollmeter.R
 import com.rishinnovations.scrollmeter.data.Repo
 import com.rishinnovations.scrollmeter.domain.BlockMode
+import com.rishinnovations.scrollmeter.domain.LimitLock
 import com.rishinnovations.scrollmeter.domain.Limits
 import com.rishinnovations.scrollmeter.domain.Target
 import com.rishinnovations.scrollmeter.service.ServiceState
@@ -266,21 +267,37 @@ fun ColumnScope.AnalyticsScreen(repo: Repo, tick: Int, nav: Nav) {
 
 @Composable
 fun ColumnScope.LimitsScreen(repo: Repo, nav: Nav) {
-    var limits by remember { mutableStateOf(repo.prefs.limits) }
     val context = LocalContext.current
-    fun save(next: Limits) {
+    val today = remember { repo.today().toEpochDay() }
+    var locked by remember { mutableStateOf(LimitLock.isLocked(repo.prefs.limitsSavedDay, today)) }
+    var limits by remember { mutableStateOf(repo.prefs.limits) }
+    fun commit() {
+        val next = limits
         // A running cooldown ends only when the rules behind it are switched off.
         if (next.mode == BlockMode.OFF || next.cooldownMinutes == 0 || (next.hourMinutes == 0 && next.sessionReels == 0)) {
             repo.prefs.cooldownUntil = 0
         }
-        limits = next
         repo.prefs.limits = next
+        repo.prefs.limitsSavedDay = today
         repo.applyLimitsToToday()
         Widgets.refresh(context)
+        locked = true
+    }
+    // Edits only change the draft. Nothing applies until the person saves, and a save locks the day.
+    fun save(next: Limits) {
+        limits = next
     }
     fun off(v: Int) = if (v == 0) "Off" else v.toString()
 
     Header("Limits") { nav.go(Screen.SETTINGS) }
+    if (locked) {
+        LockedLimits(limits, repo.prefs.resetMinutes)
+        return
+    }
+    Panel(Yellow) {
+        Label("You can save your limits once a day.", 14, bold = true)
+        Label("After you save, they are locked until the daily reset.", 13)
+    }
     Panel {
         Label("Daily limits", 16, bold = true)
         Stepper("Reels / Shorts", "${limits.reels}", onMinus = { save(limits.copy(reels = (limits.reels - 5).coerceAtLeast(5))) }) {
@@ -336,5 +353,42 @@ fun ColumnScope.LimitsScreen(repo: Repo, nav: Nav) {
             save(limits.copy(blockAlways = it == 0))
         }
     }
+    Press("Save limits", Modifier.fillMaxWidth(), selected = true, size = 15) { commit() }
+
 }
 
+
+/** The limits as plain text once they are saved for the day. */
+@Composable
+private fun LockedLimits(limits: Limits, resetMinutes: Int) {
+    fun off(v: Int) = if (v == 0) "Off" else v.toString()
+    Panel(Yellow) {
+        Label("Limits are locked", 16, bold = true)
+        Label("You saved them today. You can change them again after the daily reset at ${hour12(resetMinutes / 60)}.", 13)
+    }
+    Panel {
+        Label("Daily limits", 16, bold = true)
+        LockedRow("Reels / Shorts", "${limits.reels}")
+        LockedRow("Scrolls", "${limits.scrolls}")
+        LockedRow("Minutes", "${limits.minutes}")
+    }
+    Panel {
+        Label("Custom limits", 16, bold = true)
+        LockedRow("Per hour (min)", off(limits.hourMinutes))
+        LockedRow("Per session (reels)", off(limits.sessionReels))
+        LockedRow("Cooldown (min)", off(limits.cooldownMinutes))
+    }
+    Panel {
+        Label("Blocking mode", 16, bold = true)
+        LockedRow("Mode", limits.mode.label)
+        LockedRow("When", if (limits.blockAlways) "Block always" else "After limit")
+    }
+}
+
+@Composable
+private fun LockedRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Label(label, 14, bold = true, modifier = Modifier.weight(1f))
+        Label(value, 14)
+    }
+}

@@ -44,6 +44,8 @@ class Prefs(context: Context) {
     var notifyStop by bool("notifyStop", true)
     var onboarded by bool("onboarded", false)
     var cooldownUntil by long("cooldownUntil")
+    /** The day (epoch day, reset aware) the limits were last saved on the Limits screen. */
+    var limitsSavedDay by long("limitsSavedDay")
     var sessionReels by int("sessionReels", 0)
     var sessionSeenAt by long("sessionSeenAt")
 

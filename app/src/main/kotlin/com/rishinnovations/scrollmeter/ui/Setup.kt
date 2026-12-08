@@ -170,7 +170,7 @@ fun ColumnScope.FirstLimitsScreen(repo: Repo, nav: Nav) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
 
     Label("Set your first limits", 28, bold = true)
-    Label("You can change these any time in Limits.", 15)
+    Label("After this you can change your limits once a day.", 15)
     Panel { Stepper("Reels per day", "$reels", wide = true, onMinus = { reels = (reels - 5).coerceAtLeast(5) }) { reels = (reels + 5).coerceAtMost(500) } }
     Panel { Stepper("Scrolls per day", "$scrolls", wide = true, onMinus = { scrolls = (scrolls - 25).coerceAtLeast(25) }) { scrolls = (scrolls + 25).coerceAtMost(3000) } }
     Panel { Stepper("Minutes per day", "$minutes", wide = true, onMinus = { minutes = (minutes - 5).coerceAtLeast(5) }) { minutes = (minutes + 5).coerceAtMost(720) } }
