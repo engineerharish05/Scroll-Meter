@@ -35,6 +35,6 @@ class FeedActivity : Activity() {
 class PlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(tall(this, R.id.shorts_player_container))
+        setContentView(tall(this, R.id.clips_viewer_view_pager))
     }
 }
