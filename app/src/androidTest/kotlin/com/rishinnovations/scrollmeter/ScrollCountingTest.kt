@@ -5,7 +5,6 @@ import android.app.UiAutomation
 import android.content.ComponentName
 import android.provider.Settings
 import android.app.Activity
-import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.rishinnovations.scrollmeter.data.Repo
@@ -45,10 +44,18 @@ class ScrollCountingTest {
         while (ServiceState.connected && System.currentTimeMillis() < end) Thread.sleep(250)
     }
 
-    private fun open(screen: Class<out Activity>): Activity {
-        val intent = Intent(instrumentation.context, screen).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return instrumentation.startActivitySync(intent)
+    private fun shell(command: String) {
+        val out = automation.executeShellCommand(command)
+        FileInputStream(out.fileDescriptor).use { it.readBytes() }
     }
+
+    /** The stand-in screens live in the test app's own process, so they are started from the shell. */
+    private fun open(screen: Class<out Activity>): Activity? {
+        shell("am start -W -n com.rishinnovations.scrollmeter.test/${screen.name}")
+        return null
+    }
+
+    private fun Activity?.finish() = shell("input keyevent KEYCODE_HOME")
 
     @Before fun switchServiceOn() {
         Repo.get(context).prefs.onboarded = true
