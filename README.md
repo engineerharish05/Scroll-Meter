@@ -12,14 +12,18 @@ and YouTube Shorts you scroll, lets you set limits, and rewards you with streaks
 
 No account. No ads. No tracking. The app has no internet permission, so your counts never leave your phone.
 
+## Download
+
+Get the signed APK from the [latest release](https://github.com/engineerharish05/Scroll-Meter/releases/latest) and install it on Android 14 or newer.
+
 
 ## Features
 
 | | |
 |---|---|
-| **Counting** | Reels, Shorts and scrolls in Instagram and YouTube, watch time and an estimate of data used |
+| **Counting** | Reels and Shorts, plus every scroll anywhere inside Instagram and YouTube, watch time and an estimate of data used |
 | **Analytics** | Day, week and month charts, split by app, with your busiest hours |
-| **Limits** | Daily, hourly and per session limits with a cooldown |
+| **Limits** | Daily, hourly and per session limits with a cooldown. Save them once a day, they stay locked until the daily reset |
 | **Blocking** | Cover the Reels or Shorts button, go back automatically, or both |
 | **Floating counter** | A small draggable counter over the video, size and opacity are yours to set |
 | **Streaks and badges** | Limit streaks, a calendar, and Bronze, Silver, Diamond, Ruby, Emerald and Gold badges |
